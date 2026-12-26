@@ -2,6 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import {
   getDb,
   missionCompletions,
+  missionSessions,
   missions,
   profiles,
   territories,
@@ -69,6 +70,12 @@ export interface TerritoryMissionItem {
   canComplete: boolean;
   blockedReason: string | null;
   nextAvailableAt: string | null;
+  activeSession: {
+    id: string;
+    status: "ACTIVE";
+    startedAt: string;
+    expiresAt: string;
+  } | null;
 }
 
 export interface TerritoryDetail {
@@ -300,6 +307,36 @@ export async function getTerritoryDetailBySlug(
   }
 
   const now = new Date();
+  const activeSessions = await executor
+    .select({
+      id: missionSessions.id,
+      missionId: missionSessions.missionId,
+      status: missionSessions.status,
+      startedAt: missionSessions.startedAt,
+      expiresAt: missionSessions.expiresAt,
+    })
+    .from(missionSessions)
+    .where(
+      and(
+        eq(missionSessions.userId, viewerProfileId),
+        eq(missionSessions.status, "ACTIVE"),
+      ),
+    );
+
+  const activeSessionByMission = new Map<
+    string,
+    NonNullable<TerritoryMissionItem["activeSession"]>
+  >();
+  for (const session of activeSessions) {
+    if (session.expiresAt.getTime() <= now.getTime()) continue;
+    activeSessionByMission.set(session.missionId, {
+      id: session.id,
+      status: "ACTIVE",
+      startedAt: session.startedAt.toISOString(),
+      expiresAt: session.expiresAt.toISOString(),
+    });
+  }
+
   const mappedMissions: TerritoryMissionItem[] = territoryMissions.map((m) => {
     const history = completionByMission.get(m.id);
     const eligibility = canCompleteMission({
@@ -329,6 +366,7 @@ export async function getTerritoryDetailBySlug(
         !eligibility.allowed && eligibility.nextAvailableAt
           ? eligibility.nextAvailableAt.toISOString()
           : null,
+      activeSession: activeSessionByMission.get(m.id) ?? null,
     };
   });
 

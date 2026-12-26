@@ -22,13 +22,13 @@ const EVENT_STYLE: Record<string, {
 }> = {
   MISSION_COMPLETED: {
     icon: Target,
-    color: "text-telemetry-xp bg-amber-50",
+    color: "text-telemetry-xp bg-telemetry-xp/15",
     title: (item) => `“${item.missionTitle ?? "Görev"}” görevini tamamladı.`,
     secondary: (item) => item.territoryName,
   },
   TERRITORY_CAPTURED: {
     icon: MapPin,
-    color: "text-territory-mine bg-blue-50",
+    color: "text-territory-mine bg-territory-mine/15",
     title: (item) => item.territoryName
       ? `${item.territoryName} bölgesinin kontrolünü ele geçirdi.`
       : "Bölgenin kontrolünü ele geçirdi.",
@@ -39,7 +39,7 @@ const EVENT_STYLE: Record<string, {
   },
   LEVEL_UP: {
     icon: ArrowUpRight,
-    color: "text-telemetry-success bg-green-50",
+    color: "text-telemetry-success bg-telemetry-success/15",
     title: () => "seviye atladı.",
     secondary: (item) => {
       const level = getNumericMetadata(item.metadata, "newLevel");
@@ -48,7 +48,7 @@ const EVENT_STYLE: Record<string, {
   },
   USER_JOINED: {
     icon: UserRoundPlus,
-    color: "text-territory-team bg-teal-50",
+    color: "text-territory-team bg-territory-team/15",
     title: () => "CityRush'a katıldı.",
   },
 };

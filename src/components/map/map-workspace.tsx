@@ -2,25 +2,53 @@
 
 import { AlertCircle, RotateCw } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { CityRushMap } from "@/components/map/cityrush-map";
+import { GameplayHud } from "@/components/map/gameplay-hud";
 import { TerritoryInspector } from "@/components/map/territory-inspector";
 import { Button } from "@/components/ui/button";
+import { useGeolocation } from "@/hooks/use-geolocation";
 import {
   useTerritories,
   useTerritory,
   type TerritoriesResponse,
 } from "@/hooks/use-territories";
+import type {
+  ActiveGameplaySession,
+  CompleteMissionResult,
+} from "@/server/services/mission.service";
 
 export function MapWorkspace({
   initialData,
+  initialGameplaySession = null,
 }: {
   initialData?: TerritoriesResponse;
+  initialGameplaySession?: ActiveGameplaySession | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const selectedSlug = searchParams.get("territory");
+  const [gameplayDismissed, setGameplayDismissed] = useState(false);
+  const [completionResult, setCompletionResult] =
+    useState<CompleteMissionResult | null>(null);
+  const activeGameplay =
+    initialGameplaySession && !gameplayDismissed
+      ? initialGameplaySession
+      : null;
+  const geo = useGeolocation(Boolean(activeGameplay) && !completionResult);
+
+  const handleGameplayCompleted = useCallback(
+    (result: CompleteMissionResult) => {
+      setCompletionResult(result);
+    },
+    [],
+  );
+
+  const handleExitToMap = useCallback(() => {
+    setCompletionResult(null);
+    setGameplayDismissed(true);
+  }, []);
 
   const {
     data: territoriesData,
@@ -91,19 +119,49 @@ export function MapWorkspace({
         <CityRushMap
           territories={territoriesData.territories}
           viewerProfileId={territoriesData.viewerProfileId}
-          selectedSlug={selectedSlug}
-          onSelectTerritory={(slug) => setSelectedSlug(slug)}
+          selectedSlug={activeGameplay ? null : selectedSlug}
+          onSelectTerritory={(slug) => {
+            if (!activeGameplay) setSelectedSlug(slug);
+          }}
+          gameplay={
+            activeGameplay
+              ? {
+                  sessionId: activeGameplay.session.id,
+                  target: {
+                    latitude: activeGameplay.target.latitude,
+                    longitude: activeGameplay.target.longitude,
+                  },
+                  player: geo.position
+                    ? {
+                        latitude: geo.position.latitude,
+                        longitude: geo.position.longitude,
+                      }
+                    : null,
+                }
+              : null
+          }
         />
+        {activeGameplay ? (
+          <GameplayHud
+            gameplay={activeGameplay}
+            geo={geo}
+            completionResult={completionResult}
+            onCompleted={handleGameplayCompleted}
+            onExitToMap={handleExitToMap}
+          />
+        ) : null}
       </div>
 
-      <TerritoryInspector
-        selectedSlug={selectedSlug}
-        territory={selectedTerritory}
-        isLoading={isDetailLoading}
-        isError={isDetailError}
-        onRetry={() => void refetchDetail()}
-        onClose={() => setSelectedSlug(null)}
-      />
+      {!activeGameplay ? (
+        <TerritoryInspector
+          selectedSlug={selectedSlug}
+          territory={selectedTerritory}
+          isLoading={isDetailLoading}
+          isError={isDetailError}
+          onRetry={() => void refetchDetail()}
+          onClose={() => setSelectedSlug(null)}
+        />
+      ) : null}
     </div>
   );
 }

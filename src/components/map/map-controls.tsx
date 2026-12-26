@@ -24,7 +24,7 @@ export function MapControls({
     <div
       role="group"
       aria-label="Harita kontrolleri"
-      className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-1.5 shadow-sm"
+      className="flex flex-col gap-1.5 rounded-lg border border-border bg-card/95 p-1.5"
     >
       <Button
         type="button"

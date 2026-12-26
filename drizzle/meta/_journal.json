@@ -15,6 +15,13 @@
       "when": 1796387603626,
       "tag": "0001_add_fk_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798062204040,
+      "tag": "0002_fast_trauma",
+      "breakpoints": true
     }
   ]
 }

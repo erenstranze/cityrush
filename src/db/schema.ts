@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   doublePrecision,
@@ -23,6 +23,13 @@ export const missionCategoryEnum = pgEnum("mission_category", [
   "EXPLORE",
   "CHECK_IN",
   "TACTICAL",
+]);
+
+export const missionSessionStatusEnum = pgEnum("mission_session_status", [
+  "ACTIVE",
+  "COMPLETED",
+  "CANCELLED",
+  "EXPIRED",
 ]);
 
 export const activityTypeEnum = pgEnum("activity_type", [
@@ -190,6 +197,40 @@ export const missionCompletions = pgTable(
   ],
 );
 
+export const missionSessions = pgTable(
+  "mission_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    missionId: uuid("mission_id")
+      .notNull()
+      .references(() => missions.id, { onDelete: "cascade" }),
+    territoryId: uuid("territory_id")
+      .notNull()
+      .references(() => territories.id, { onDelete: "cascade" }),
+    status: missionSessionStatusEnum("status").notNull().default("ACTIVE"),
+    startedAt: timestamp("started_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    lastLatitude: doublePrecision("last_latitude"),
+    lastLongitude: doublePrecision("last_longitude"),
+    lastAccuracyMeters: doublePrecision("last_accuracy_meters"),
+    lastLocationAt: timestamp("last_location_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("mission_sessions_user_status_idx").on(table.userId, table.status),
+    index("mission_sessions_mission_idx").on(table.missionId),
+    index("mission_sessions_expires_at_idx").on(table.expiresAt),
+    uniqueIndex("mission_sessions_one_active_per_user_uidx")
+      .on(table.userId)
+      .where(sql`${table.status} = 'ACTIVE'`),
+  ],
+);
+
 export const activityEvents = pgTable(
   "activity_events",
   {
@@ -250,6 +291,7 @@ export const profilesRelations = relations(profiles, ({ many }) => ({
   ownedTerritories: many(territories),
   influences: many(territoryInfluences),
   completions: many(missionCompletions),
+  missionSessions: many(missionSessions),
   activities: many(activityEvents),
   notifications: many(notifications),
 }));
@@ -261,6 +303,7 @@ export const territoriesRelations = relations(territories, ({ one, many }) => ({
   }),
   influences: many(territoryInfluences),
   missions: many(missions),
+  missionSessions: many(missionSessions),
   activities: many(activityEvents),
 }));
 
@@ -284,7 +327,26 @@ export const missionsRelations = relations(missions, ({ one, many }) => ({
     references: [territories.id],
   }),
   completions: many(missionCompletions),
+  sessions: many(missionSessions),
 }));
+
+export const missionSessionsRelations = relations(
+  missionSessions,
+  ({ one }) => ({
+    user: one(profiles, {
+      fields: [missionSessions.userId],
+      references: [profiles.id],
+    }),
+    mission: one(missions, {
+      fields: [missionSessions.missionId],
+      references: [missions.id],
+    }),
+    territory: one(territories, {
+      fields: [missionSessions.territoryId],
+      references: [territories.id],
+    }),
+  }),
+);
 
 export const missionCompletionsRelations = relations(
   missionCompletions,

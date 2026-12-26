@@ -2,7 +2,7 @@
 
 import { AlertCircle, Loader2, RotateCw, X } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +13,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCompleteMission } from "@/hooks/use-missions";
+import { useCompleteLegacyMission } from "@/hooks/use-missions";
 import {
   SURFACE_TOKENS,
   TELEMETRY_TOKENS,
@@ -32,6 +32,23 @@ interface TerritoryInspectorProps {
   isError: boolean;
   onRetry: () => void;
   onClose: () => void;
+}
+
+const MOBILE_SHEET_MEDIA_QUERY = "(max-width: 63.999rem)";
+
+function useMobileSheetEnabled() {
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(MOBILE_SHEET_MEDIA_QUERY);
+    const sync = () => setEnabled(mediaQuery.matches);
+
+    sync();
+    mediaQuery.addEventListener("change", sync);
+    return () => mediaQuery.removeEventListener("change", sync);
+  }, []);
+
+  return enabled;
 }
 
 function getTerritoryStatus(territory: TerritoryDetail) {
@@ -106,7 +123,7 @@ function TerritoryInspectorContent({
   onRetry,
   onClose,
 }: TerritoryInspectorProps) {
-  const completeMission = useCompleteMission();
+  const completeLegacyMission = useCompleteLegacyMission();
   const [completingId, setCompletingId] = useState<string | null>(null);
   const [lastFeedback, setLastFeedback] = useState<{
     missionTitle: string;
@@ -157,13 +174,14 @@ function TerritoryInspectorContent({
   const status = getTerritoryStatus(territory);
 
   async function handleComplete(mission: TerritoryMissionItem) {
-    if (!territory) return;
+    // CHECK_IN görevleri bölge panelinden doğrudan tamamlanamaz; gameplay akışı kullanılır.
+    if (!territory || mission.category === "CHECK_IN") return;
     setCompletingId(mission.id);
     setMissionError(null);
     setLastFeedback(null);
 
     try {
-      const result: CompleteMissionResult = await completeMission.mutateAsync({
+      const result: CompleteMissionResult = await completeLegacyMission.mutateAsync({
         missionId: mission.id,
         territoryId: territory.id,
       });
@@ -206,7 +224,14 @@ function TerritoryInspectorContent({
           className="relative border-b border-border px-5 py-5 pr-14"
           style={{ backgroundColor: TERRITORY_OWNERSHIP_TOKENS[territory.ownershipState].fillRgba }}
         >
-          <p className="inline-flex rounded-full px-2.5 py-1 text-sm font-bold" style={{ backgroundColor: "white", color: status.color }}>
+          <p
+            className="inline-flex rounded-full border px-2.5 py-1 text-sm font-bold"
+            style={{
+              backgroundColor: SURFACE_TOKENS.elevated,
+              color: status.color,
+              borderColor: status.color,
+            }}
+          >
             {status.status}
           </p>
           <h2 className="mt-3 font-display text-3xl font-bold leading-tight text-foreground sm:text-4xl">
@@ -338,19 +363,40 @@ function TerritoryInspectorContent({
                       <p className="min-w-0 text-base font-semibold leading-snug text-foreground">
                         {mission.title}
                       </p>
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={!mission.canComplete || isBusy}
-                        onClick={() => handleComplete(mission)}
-                        className="h-9 shrink-0 px-3 text-sm"
-                      >
-                        {isBusy ? (
-                          <><Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />İşleniyor</>
-                        ) : (
-                          "Tamamla"
-                        )}
-                      </Button>
+                      {mission.category === "CHECK_IN" ? (
+                        <Button
+                          asChild
+                          size="sm"
+                          className="h-9 shrink-0 px-3 text-xs font-bold text-background hover:brightness-95 sm:text-sm"
+                          style={{ backgroundColor: TELEMETRY_TOKENS.warning, color: SURFACE_TOKENS.deep }}
+                        >
+                          <Link
+                            href={
+                              mission.activeSession
+                                ? "/map"
+                                : `/missions/${mission.id}`
+                            }
+                          >
+                            {mission.activeSession
+                              ? "HARİTADA DEVAM ET"
+                              : "GÖREVE BAŞLA"}
+                          </Link>
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={!mission.canComplete || isBusy}
+                          onClick={() => handleComplete(mission)}
+                          className="h-9 shrink-0 px-3 text-sm"
+                        >
+                          {isBusy ? (
+                            <><Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />İşleniyor</>
+                          ) : (
+                            "Tamamla"
+                          )}
+                        </Button>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold tabular-nums">
                       <span className="text-telemetry-influence">+{mission.influenceReward} INF</span>
@@ -391,7 +437,7 @@ function TerritoryInspectorContent({
                   ? TERRITORY_OWNERSHIP_TOKENS.team.hex
                   : TELEMETRY_TOKENS.warning,
             color: status.isTeam || (!status.isRival && !status.isMine)
-              ? SURFACE_TOKENS.textPrimary
+              ? SURFACE_TOKENS.deep
               : "#FFFFFF",
           }}
         >
@@ -404,35 +450,38 @@ function TerritoryInspectorContent({
 
 export function TerritoryInspector(props: TerritoryInspectorProps) {
   const { selectedSlug, onClose, territory } = props;
+  const isMobileSheetEnabled = useMobileSheetEnabled();
 
   return (
     <>
       <aside
         aria-label="Bölge paneli"
-        className="hidden lg:flex lg:w-[340px] lg:shrink-0 lg:flex-col lg:border-l lg:border-border lg:bg-card xl:w-[360px]"
+        className="hidden lg:flex lg:w-[320px] lg:shrink-0 lg:flex-col lg:border-l lg:border-border lg:bg-card xl:w-[340px]"
         style={{ borderLeftColor: territory ? TERRITORY_OWNERSHIP_TOKENS[territory.ownershipState].hex : undefined }}
       >
         <TerritoryInspectorContent {...props} />
       </aside>
 
-      <Sheet
-        open={Boolean(selectedSlug)}
-        onOpenChange={(open) => {
-          if (!open) onClose();
-        }}
-      >
-        <SheetContent
-          side="bottom"
-          showCloseButton={false}
-          className="h-[76dvh] max-h-[76dvh] overflow-hidden rounded-t-xl border-t border-border bg-card p-0 lg:hidden"
+      {isMobileSheetEnabled ? (
+        <Sheet
+          open={Boolean(selectedSlug)}
+          onOpenChange={(open) => {
+            if (!open) onClose();
+          }}
         >
-          <SheetHeader className="sr-only">
-            <SheetTitle>{territory?.name ?? "Bölge paneli"}</SheetTitle>
-            <SheetDescription>Bölge durumu, ilerleme ve görevler.</SheetDescription>
-          </SheetHeader>
-          <TerritoryInspectorContent {...props} />
-        </SheetContent>
-      </Sheet>
+          <SheetContent
+            side="bottom"
+            showCloseButton={false}
+            className="h-[76dvh] max-h-[76dvh] overflow-hidden rounded-t-xl border-t border-border bg-card p-0 lg:hidden"
+          >
+            <SheetHeader className="sr-only">
+              <SheetTitle>{territory?.name ?? "Bölge paneli"}</SheetTitle>
+              <SheetDescription>Bölge durumu, ilerleme ve görevler.</SheetDescription>
+            </SheetHeader>
+            <TerritoryInspectorContent {...props} />
+          </SheetContent>
+        </Sheet>
+      ) : null}
     </>
   );
 }

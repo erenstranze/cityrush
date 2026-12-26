@@ -48,12 +48,12 @@ export default function RootLayout({
   return (
     <html
       lang="tr"
-      className={`${archivo.variable} ${atkinson.variable} ${bigShoulders.variable} ${jetbrainsMono.variable} h-full`}
+      className={`dark ${archivo.variable} ${atkinson.variable} ${bigShoulders.variable} ${jetbrainsMono.variable} h-full`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <QueryProvider>
           {children}
-          <Toaster theme="light" position="bottom-right" richColors />
+          <Toaster theme="dark" position="bottom-right" richColors />
         </QueryProvider>
       </body>
     </html>

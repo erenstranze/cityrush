@@ -8,6 +8,7 @@ const PROTECTED_PREFIXES = [
   "/missions",
   "/leaderboard",
   "/activity",
+  "/notifications",
   "/profile",
 ];
 

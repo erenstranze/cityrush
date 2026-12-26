@@ -5,6 +5,9 @@ import { MapWorkspace } from "@/components/map/map-workspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ACTIVE_CITY } from "@/lib/city-config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  getActiveGameplaySessionForPlayer,
+} from "@/server/services/mission.service";
 import { getProfileByAuthUserId } from "@/server/services/profile.service";
 import { getTerritoriesListForViewer } from "@/server/services/territory.service";
 
@@ -19,7 +22,7 @@ function MapLoadingSkeleton() {
       <div className="flex-1 p-4">
         <Skeleton className="h-full w-full rounded-md" />
       </div>
-      <div className="hidden lg:block w-[400px] border-l border-border p-5 space-y-4">
+      <div className="hidden lg:block w-[320px] border-l border-border p-5 space-y-4">
         <Skeleton className="h-8 w-44" />
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-48 w-full" />
@@ -43,7 +46,10 @@ async function MapContent() {
     redirect("/dashboard");
   }
 
-  const territories = await getTerritoriesListForViewer(profile.id);
+  const [territories, activeGameplaySession] = await Promise.all([
+    getTerritoriesListForViewer(profile.id),
+    getActiveGameplaySessionForPlayer(profile.id),
+  ]);
 
   return (
     <MapWorkspace
@@ -51,6 +57,7 @@ async function MapContent() {
         territories,
         viewerProfileId: profile.id,
       }}
+      initialGameplaySession={activeGameplaySession}
     />
   );
 }

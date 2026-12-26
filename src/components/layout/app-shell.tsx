@@ -54,8 +54,8 @@ export function AppShell({ initialProfile, children }: AppShellProps) {
         <div className="flex h-[4.5rem] items-center justify-between border-b border-sidebar-border px-5">
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-3 font-semibold tracking-tight text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-          >
+              className="inline-flex items-center gap-3 font-semibold tracking-tight text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+            >
             <Image
               src="/brand/cityrush-mark.png"
               alt=""
@@ -105,9 +105,9 @@ export function AppShell({ initialProfile, children }: AppShellProps) {
             className="block rounded-lg border border-border bg-card p-3 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <div className="flex items-center gap-2.5">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-md font-mono text-xs font-bold text-white" style={{ backgroundColor: profile.avatarColor }} aria-hidden="true">{profile.displayName.slice(0, 2).toUpperCase()}</span>
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-md font-mono text-xs font-bold text-background" style={{ backgroundColor: profile.avatarColor }} aria-hidden="true">{profile.displayName.slice(0, 2).toUpperCase()}</span>
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-foreground">{profile.displayName}</p><p className="truncate font-mono text-[10px] text-muted-foreground">@{profile.username}</p></div>
-              <span className="rounded bg-primary px-1.5 py-1 font-mono text-[10px] font-bold text-white">LV {profile.level}</span>
+              <span className="rounded bg-primary px-1.5 py-1 font-mono text-[10px] font-bold text-primary-foreground">LV {profile.level}</span>
             </div>
             <div className="mt-3 flex items-center justify-between font-mono text-[10px]"><span className="font-bold uppercase tracking-wider text-telemetry-xp">{profile.xp} XP</span><span className="text-muted-foreground">{xpRange.nextLevelTargetXp} NEXT</span></div>
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuenow={levelProgress} aria-valuemin={0} aria-valuemax={100} aria-label="Sonraki seviyeye ilerleme"><div className="h-full rounded-full bg-telemetry-xp transition-all" style={{ width: `${levelProgress}%` }}/></div>

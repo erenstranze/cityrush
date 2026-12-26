@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activityEvents,
   missionCompletions,
+  missionSessions,
   missions,
   notifications,
   profiles,
@@ -50,6 +51,9 @@ interface FakeState {
   updatedTerritories: Array<Record<string, unknown>>;
   insertedActivities: Array<Record<string, unknown>>;
   insertedNotifications: Array<Record<string, unknown>>;
+  sessions: Array<typeof missionSessions.$inferSelect>;
+  latestSession: { status: string; missionId: string } | null;
+  updatedSessions: Array<{ id: string; values: Record<string, unknown> }>;
 }
 
 function createFakeTx(state: FakeState) {
@@ -67,6 +71,11 @@ function createFakeTx(state: FakeState) {
                   if (table === profiles) {
                     return state.player ? [state.player] : [];
                   }
+                  if (table === missionSessions) {
+                    return state.sessions.filter(
+                      (session) => session.status === "ACTIVE",
+                    );
+                  }
                   return rows;
                 },
               };
@@ -79,6 +88,9 @@ function createFakeTx(state: FakeState) {
                 limit: async () => {
                   if (table === missionCompletions) {
                     return state.latestCompletion ? [state.latestCompletion] : [];
+                  }
+                  if (table === missionSessions) {
+                    return state.latestSession ? [state.latestSession] : [];
                   }
                   return rows;
                 },
@@ -142,6 +154,14 @@ function createFakeTx(state: FakeState) {
               }
               if (table === territories) {
                 state.updatedTerritories.push(val);
+              }
+              if (table === missionSessions) {
+                for (const session of state.sessions) {
+                  if (session.status === "ACTIVE") {
+                    Object.assign(session, val);
+                    state.updatedSessions.push({ id: session.id, values: val });
+                  }
+                }
               }
               return Promise.resolve();
             },
@@ -213,6 +233,9 @@ function buildBaseState(overrides: Partial<FakeState> = {}): FakeState {
     updatedTerritories: [],
     insertedActivities: [],
     insertedNotifications: [],
+    sessions: [],
+    latestSession: null,
+    updatedSessions: [],
     ...overrides,
   };
 }
@@ -419,5 +442,253 @@ describe("POST /api/missions/[missionId]/complete", () => {
     expect(json.error.code).toBe("INTERNAL_ERROR");
     expect(JSON.stringify(json)).not.toContain("postgres");
     expect(JSON.stringify(json)).not.toContain("FATAL");
+  });
+});
+
+
+const CHECK_IN_ACCURACY_GOOD = 15;
+const CHECK_IN_ACCURACY_BAD = 61;
+
+function buildCheckInState(
+  overrides: Partial<FakeState> = {},
+): FakeState {
+  const base = buildBaseState();
+  const now = new Date();
+  return {
+    ...base,
+    mission: {
+      ...base.mission!,
+      slug: "eskisehir-adalar-checkin",
+      title: "Adalar Sinyal Noktası",
+      category: "CHECK_IN",
+      xpReward: 120,
+      influenceReward: 170,
+      isRepeatable: false,
+      cooldownMinutes: null,
+    },
+    sessions: [
+      {
+        id: "checkin-session-1",
+        userId: AHMET_PROFILE_ID,
+        territoryId: TERRITORY_ID,
+        missionId: MISSION_ID,
+        status: "ACTIVE",
+        startedAt: new Date(now.getTime() - 5 * 60_000),
+        expiresAt: new Date(now.getTime() + 25 * 60_000),
+        completedAt: null,
+        lastLatitude: null,
+        lastLongitude: null,
+        lastAccuracyMeters: null,
+        lastLocationAt: null,
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function setupCheckInTransaction(state: FakeState) {
+  mockTransaction.mockImplementation(async (cb) => cb(createFakeTx(state)));
+  mockAuthGetUser.mockResolvedValue({
+    data: { user: { id: AHMET_AUTH_ID } },
+    error: null,
+  });
+}
+
+describe("CHECK_IN completion security and session rules", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("rejects partial GPS payloads at the validation boundary", async () => {
+    const state = buildCheckInState();
+    setupCheckInTransaction(state);
+
+    const res = await callComplete(MISSION_ID, {
+      latitude: 39.777442,
+      longitude: 30.515249,
+    });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe("INVALID_REQUEST");
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
+  it("rejects GPS payloads that include a client territoryId", async () => {
+    const state = buildCheckInState();
+    setupCheckInTransaction(state);
+
+    const res = await callComplete(MISSION_ID, {
+      territoryId: TERRITORY_ID,
+      latitude: 39.777442,
+      longitude: 30.515249,
+      accuracy: CHECK_IN_ACCURACY_GOOD,
+    });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe("INVALID_REQUEST");
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
+  it("rejects tampered trust fields like distance or inRange", async () => {
+    const state = buildCheckInState();
+    setupCheckInTransaction(state);
+
+    const res = await callComplete(MISSION_ID, {
+      latitude: 39.777442,
+      longitude: 30.515249,
+      accuracy: CHECK_IN_ACCURACY_GOOD,
+      distance: 0,
+      inRange: true,
+      xp: 99999,
+    });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe("INVALID_REQUEST");
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
+  it("rejects CHECK_IN completion without an ACTIVE session", async () => {
+    const state = buildCheckInState({ sessions: [] });
+    setupCheckInTransaction(state);
+
+    const res = await callComplete(MISSION_ID, {
+      latitude: 39.777442,
+      longitude: 30.515249,
+      accuracy: CHECK_IN_ACCURACY_GOOD,
+    });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("MISSION_SESSION_REQUIRED");
+    expect(state.insertedCompletions).toHaveLength(0);
+  });
+
+  it("maps expired, cancelled and completed session states", async () => {
+    const active = buildCheckInState();
+    const expiredSession = {
+      ...active.sessions[0],
+      expiresAt: new Date(Date.now() - 60_000),
+    };
+    const expiredState = buildCheckInState({ sessions: [expiredSession] });
+    setupCheckInTransaction(expiredState);
+    const expiredRes = await callComplete(MISSION_ID, {
+      latitude: 39.777442,
+      longitude: 30.515249,
+      accuracy: CHECK_IN_ACCURACY_GOOD,
+    });
+    expect(expiredRes.status).toBe(409);
+    expect((await expiredRes.json()).error.code).toBe("MISSION_SESSION_EXPIRED");
+
+    const cancelledState = buildCheckInState({
+      sessions: [],
+      latestSession: { status: "CANCELLED", missionId: MISSION_ID },
+    });
+    setupCheckInTransaction(cancelledState);
+    const cancelledRes = await callComplete(MISSION_ID, {
+      latitude: 39.777442,
+      longitude: 30.515249,
+      accuracy: CHECK_IN_ACCURACY_GOOD,
+    });
+    expect(cancelledRes.status).toBe(409);
+    expect((await cancelledRes.json()).error.code).toBe("MISSION_SESSION_CANCELLED");
+
+    const completedState = buildCheckInState({
+      sessions: [],
+      latestSession: { status: "COMPLETED", missionId: MISSION_ID },
+    });
+    setupCheckInTransaction(completedState);
+    const completedRes = await callComplete(MISSION_ID, {
+      latitude: 39.777442,
+      longitude: 30.515249,
+      accuracy: CHECK_IN_ACCURACY_GOOD,
+    });
+    expect(completedRes.status).toBe(409);
+    expect((await completedRes.json()).error.code).toBe("MISSION_SESSION_COMPLETED");
+  });
+
+  it("rejects an ACTIVE session that belongs to a different mission", async () => {
+    const active = buildCheckInState();
+    const state = buildCheckInState({
+      sessions: [{ ...active.sessions[0], missionId: "99999999-9999-4999-8999-999999999999" }],
+    });
+    setupCheckInTransaction(state);
+
+    const res = await callComplete(MISSION_ID, {
+      latitude: 39.777442,
+      longitude: 30.515249,
+      accuracy: CHECK_IN_ACCURACY_GOOD,
+    });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("MISSION_SESSION_CANCELLED");
+    expect(state.insertedCompletions).toHaveLength(0);
+  });
+
+  it("rejects legacy territoryId-only completion for CHECK_IN without GPS", async () => {
+    const state = buildCheckInState();
+    setupCheckInTransaction(state);
+
+    const res = await callComplete(MISSION_ID, { territoryId: TERRITORY_ID });
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.code).toBe("LOCATION_REQUIRED");
+    expect(state.insertedCompletions).toHaveLength(0);
+  });
+
+  it("rejects GPS accuracy worse than 60m even at the target", async () => {
+    const state = buildCheckInState();
+    setupCheckInTransaction(state);
+
+    const res = await callComplete(MISSION_ID, {
+      latitude: 39.777442,
+      longitude: 30.515249,
+      accuracy: CHECK_IN_ACCURACY_BAD,
+    });
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.code).toBe("LOCATION_ACCURACY_TOO_LOW");
+    expect(state.insertedCompletions).toHaveLength(0);
+    expect(state.sessions[0].status).toBe("ACTIVE");
+  });
+
+  it("rejects coordinates outside the 50m check-in radius", async () => {
+    const state = buildCheckInState();
+    setupCheckInTransaction(state);
+
+    const res = await callComplete(MISSION_ID, {
+      latitude: 39.787442,
+      longitude: 30.515249,
+      accuracy: CHECK_IN_ACCURACY_GOOD,
+    });
+    expect(res.status).toBe(422);
+    const json = await res.json();
+    expect(json.error.code).toBe("OUT_OF_RANGE");
+    expect(json.error.details.distanceMeters).toBeGreaterThan(50);
+    expect(state.insertedCompletions).toHaveLength(0);
+    expect(state.sessions[0].status).toBe("ACTIVE");
+  });
+
+  it("completes and marks the session COMPLETED with verified location persisted", async () => {
+    const state = buildCheckInState();
+    setupCheckInTransaction(state);
+
+    const res = await callComplete(MISSION_ID, {
+      latitude: 39.777642,
+      longitude: 30.515349,
+      accuracy: CHECK_IN_ACCURACY_GOOD,
+    });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json).toMatchObject({
+      success: true,
+      mission: { id: MISSION_ID, title: "Adalar Sinyal Noktası" },
+      rewards: { xp: 120, influence: 170 },
+      session: { id: "checkin-session-1", status: "COMPLETED" },
+    });
+    expect(state.insertedCompletions).toHaveLength(1);
+    expect(state.sessions[0]).toMatchObject({
+      status: "COMPLETED",
+      lastLatitude: 39.777642,
+      lastLongitude: 30.515349,
+      lastAccuracyMeters: CHECK_IN_ACCURACY_GOOD,
+    });
+    expect(state.sessions[0].completedAt).toBeTruthy();
+    expect(state.sessions[0].lastLocationAt).toBeTruthy();
+    expect(state.updatedSessions).toHaveLength(1);
+
+    const activityTypes = state.insertedActivities.map((a) => a.type);
+    expect(activityTypes).toContain("MISSION_COMPLETED");
   });
 });

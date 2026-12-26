@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import type { MissionWithStatus } from "@/server/services/mission.service";
 import type { TerritoryDetail } from "@/server/services/territory.service";
+import { TERRITORY_OWNERSHIP_TOKENS } from "@/lib/design-tokens";
 import { getXpRangeForLevel } from "@/lib/game-rules";
 import { ACTIVE_CITY } from "@/lib/city-config";
 
@@ -90,24 +91,44 @@ export function selectDashboardGoal(
 }
 
 function territoryStatus(territory: TerritoryDetail | null) {
-  if (!territory) return { label: "Haritadan yeni bir hedef seç.", tone: "text-muted-foreground", difference: null };
+  if (!territory) {
+    return {
+      label: "Haritadan yeni bir hedef seç.",
+      tone: "text-muted-foreground",
+      difference: null,
+    };
+  }
   if (territory.viewerStatus.isOwner) {
-    return { label: "Bölgeyi koruyorsun.", tone: "text-territory-mine", difference: null };
+    return {
+      label: "Bölgeyi koruyorsun.",
+      tone: "text-territory-mine",
+      difference: null,
+    };
   }
   if (territory.viewerStatus.isLeading) {
-    return { label: "Kontrolü almaya çok yakınsın.", tone: "text-territory-mine", difference: null };
+    return {
+      label: "Kontrolü almaya çok yakınsın.",
+      tone: "text-territory-mine",
+      difference: null,
+    };
   }
   if (territory.owner) {
     return {
       label: "Rakip kontrolünde.",
       tone: "text-territory-rival",
-      difference: Math.max(0, territory.owner.influence - territory.viewerStatus.influenceScore),
+      difference: Math.max(
+        0,
+        territory.owner.influence - territory.viewerStatus.influenceScore,
+      ),
     };
   }
   return {
     label: "Sahipsiz bölge.",
     tone: "text-muted-foreground",
-    difference: Math.max(0, territory.captureThreshold - territory.viewerStatus.influenceScore),
+    difference: Math.max(
+      0,
+      territory.captureThreshold - territory.viewerStatus.influenceScore,
+    ),
   };
 }
 
@@ -136,170 +157,307 @@ export function DashboardOverview({
   );
   const currentRank = leaderboard.currentUser;
   const playerAhead = currentRank
-    ? leaderboard.entries.find((entry) => entry.rank === currentRank.rank - 1)
+    ? leaderboard.entries.find(
+        (entry) => entry.rank === currentRank.rank - 1,
+      )
     : undefined;
   const region = territoryStatus(activeTerritory);
   const mapHref = activeTerritory
     ? `/map?territory=${encodeURIComponent(activeTerritory.slug)}`
     : "/map";
+  const territoryColor = activeTerritory
+    ? TERRITORY_OWNERSHIP_TOKENS[activeTerritory.ownershipState].hex
+    : TERRITORY_OWNERSHIP_TOKENS.neutral.hex;
+  const territoryProgress = activeTerritory?.viewerStatus.progressPct ?? 0;
+  const regionSummary =
+    region.difference !== null
+      ? activeTerritory?.owner
+        ? `${region.label} ${region.difference.toLocaleString("tr-TR")} INF fark var.`
+        : `Kontrol için ${region.difference.toLocaleString("tr-TR")} INF daha gerekli.`
+      : region.label;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 pb-6 sm:space-y-10">
-      <header className="space-y-4">
+    <div className="mx-auto max-w-6xl space-y-6 pb-6 sm:space-y-8">
+      <header className="flex flex-col gap-5 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-mono text-xs font-bold tracking-[.18em] text-primary">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[.18em] text-primary">
             {ACTIVE_CITY.city.toLocaleUpperCase("tr-TR")}
           </p>
-          <h1 className="mt-1.5 text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">
+          <h1 className="mt-1.5 text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-[2.6rem]">
             {profile.displayName}, sıradaki hamlen hazır.
           </h1>
         </div>
-        <div className="grid max-w-md grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2">
-          <span className="row-span-2 font-display text-4xl font-bold leading-none text-primary sm:text-5xl">
-            {profile.level}
-          </span>
-          <p className="text-sm font-semibold sm:text-base">
-            Seviye {profile.level + 1}’ya {xpRemaining.toLocaleString("tr-TR")} XP
+        <div className="w-full shrink-0 sm:w-64">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="font-display text-3xl font-bold leading-none text-primary">
+              {profile.level}
+            </span>
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Seviye {profile.level} · {profile.xp.toLocaleString("tr-TR")} XP
+            </span>
+          </div>
+          <p className="mt-2 text-sm font-semibold text-foreground">
+            Sonraki seviyeye {xpRemaining.toLocaleString("tr-TR")} XP
           </p>
-          <div className="col-start-2 h-2 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-label="Sonraki seviyeye XP ilerlemesi" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full rounded-full bg-telemetry-xp transition-[width]" style={{ width: `${progress}%` }} />
+          <div
+            className="mt-2 h-2 overflow-hidden rounded-full bg-secondary"
+            role="progressbar"
+            aria-label="Sonraki seviyeye XP ilerlemesi"
+            aria-valuenow={progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className="h-full rounded-full bg-telemetry-xp transition-[width]"
+              style={{ width: `${progress}%` }}
+            />
           </div>
         </div>
       </header>
 
-      <section className="overflow-hidden rounded-xl border border-amber-200 bg-card shadow-sm">
-        <div className="border-l-4 border-l-telemetry-xp p-5 sm:p-8 lg:p-9">
-          <p className="text-sm font-bold text-telemetry-xp sm:text-base">Bugünün hedefi</p>
-          {goal ? (
-            <>
-              <h2 className="mt-3 max-w-3xl text-2xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
-                {goal.territoryName}
-              </h2>
-              <p className="mt-1 text-base font-semibold text-muted-foreground sm:text-lg">
-                Bölgeyi güçlendir.
-              </p>
-              <div className="mt-5 flex flex-wrap items-end justify-between gap-5">
-                <div>
-                  <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                    {goal.rewardInfluence > 0 && (
-                      <span className="font-display text-3xl font-bold tabular-nums text-telemetry-influence sm:text-4xl">
+      <div className="grid gap-6 xl:grid-cols-12 xl:gap-8">
+        <section className="overflow-hidden rounded-xl border border-border bg-card xl:col-span-7">
+          <div className="border-l-4 border-l-telemetry-xp p-5 sm:p-7">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[.16em] text-telemetry-xp">
+              Bugünün hedefi
+            </p>
+            {goal ? (
+              <>
+                <div className="mt-3 flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
+                  <div className="min-w-0">
+                    <h2 className="font-display text-3xl font-bold leading-none tracking-tight sm:text-5xl">
+                      {goal.territoryName}
+                    </h2>
+                    <p className="mt-2 text-base font-semibold text-muted-foreground">
+                      Bölgeyi güçlendir.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                    {goal.rewardInfluence > 0 ? (
+                      <span className="font-display text-2xl font-bold tabular-nums text-telemetry-influence sm:text-3xl">
                         +{goal.rewardInfluence.toLocaleString("tr-TR")} INF
                       </span>
-                    )}
-                    {goal.rewardXp > 0 && (
+                    ) : null}
+                    {goal.rewardXp > 0 ? (
                       <span className="font-display text-xl font-bold tabular-nums text-telemetry-xp sm:text-2xl">
                         +{goal.rewardXp.toLocaleString("tr-TR")} XP
                       </span>
-                    )}
+                    ) : null}
                   </div>
                 </div>
-              </div>
-              <div className="mt-4 flex max-w-xl items-center gap-3">
-                <span className="shrink-0 font-mono text-sm font-bold tabular-nums text-muted-foreground">
-                  {goal.progress} / {goal.total} görev
-                </span>
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-amber-100" role="progressbar" aria-label="Bugünün hedefindeki görev ilerlemesi" aria-valuenow={goal.progress} aria-valuemin={0} aria-valuemax={goal.total}>
-                  <div className="h-full rounded-full bg-telemetry-xp transition-[width]" style={{ width: `${(goal.progress / goal.total) * 100}%` }} />
+
+                <div className="mt-5 flex items-center gap-3">
+                  <span className="shrink-0 font-mono text-xs font-bold tabular-nums text-muted-foreground">
+                    {goal.progress} / {goal.total} görev
+                  </span>
+                  <div
+                    className="h-2 flex-1 overflow-hidden rounded-full bg-telemetry-xp/15"
+                    role="progressbar"
+                    aria-label="Bugünün hedefindeki görev ilerlemesi"
+                    aria-valuenow={goal.progress}
+                    aria-valuemin={0}
+                    aria-valuemax={goal.total}
+                  >
+                    <div
+                      className="h-full rounded-full bg-telemetry-xp transition-[width]"
+                      style={{
+                        width: `${(goal.progress / goal.total) * 100}%`,
+                      }}
+                    />
+                  </div>
                 </div>
-              </div>
-              <Link
-                href="/missions"
-                className="group mt-6 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-md bg-telemetry-xp px-5 py-3 text-base font-bold text-white transition-colors hover:bg-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-telemetry-xp focus-visible:ring-offset-2 sm:w-auto sm:min-w-56"
-              >
-                Görevlere Git
-                <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
-              </Link>
-              <div className="mt-6 divide-y divide-border/70">
-                {goal.missions.map((mission) => {
-                  const isDone = !mission.isRepeatable && mission.completedCount > 0;
-                  return (
-                    <div key={mission.id} className="flex min-h-16 items-center justify-between gap-4 py-3">
-                      <p className={`text-base font-semibold leading-snug sm:text-lg ${isDone ? "text-muted-foreground" : "text-foreground"}`}>
-                        {mission.title}
-                      </p>
-                      {isDone ? (
-                        <span className="shrink-0 text-sm font-semibold text-territory-mine">Tamamlandı</span>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <>
-              <h2 className="mt-3 text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
-                Şu an hazır görev yok.
-              </h2>
-              <p className="mt-2 text-base text-muted-foreground">
-                Haritada yeni bir bölge seçebilirsin.
-              </p>
-              <Link
-                href="/map"
-                className="group mt-6 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-md bg-telemetry-xp px-5 py-3 text-base font-bold text-white transition-colors hover:bg-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-telemetry-xp focus-visible:ring-offset-2 sm:w-auto sm:min-w-56"
-              >
-                Haritaya Git
-                <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
-              </Link>
-            </>
-          )}
-        </div>
-      </section>
 
-      <section className="grid gap-7 border-t border-border pt-6 md:grid-cols-2 md:gap-10">
-        <article className="flex flex-col items-start">
-          <p className="text-sm font-semibold text-muted-foreground">Şehirdeki yarış</p>
-          {currentRank ? (
-            <>
-              <h2 className="mt-2 font-display text-4xl font-bold leading-none tracking-tight text-territory-mine sm:text-5xl">
-                {currentRank.rank === 1 ? "Zirvedesin." : `${currentRank.rank}. sıradasın.`}
-              </h2>
-              <p className="mt-2 max-w-sm text-base leading-relaxed text-muted-foreground">
-                {currentRank.rank === 1
-                  ? "Yerini koru."
-                  : playerAhead
-                    ? `${playerAhead.displayName}’i geçmek için ${Math.max(0, playerAhead.xp - currentRank.xp).toLocaleString("tr-TR")} XP kazan.`
-                    : "Sıranı yükseltmek için görevleri tamamla."}
-              </p>
-            </>
-          ) : (
-            <>
-              <h2 className="mt-2 text-3xl font-bold leading-tight">Yarışa katıl.</h2>
-              <p className="mt-2 text-base text-muted-foreground">İlk Eskişehir görevini tamamla.</p>
-            </>
-          )}
-          <Link href={currentRank ? "/leaderboard" : "/missions"} className="mt-5 inline-flex min-h-11 items-center gap-2 text-base font-bold text-territory-mine hover:underline">
-            {currentRank ? "Sıralamayı gör" : "Görevlere git"}
-            <ArrowRight className="size-5" aria-hidden="true" />
-          </Link>
-        </article>
+                <div className="mt-4 divide-y divide-border border-t border-border">
+                  {goal.missions.map((mission) => {
+                    const isDone =
+                      !mission.isRepeatable && mission.completedCount > 0;
+                    return (
+                      <div
+                        key={mission.id}
+                        className="flex min-h-14 items-center justify-between gap-4 py-3"
+                      >
+                        <div className="min-w-0">
+                          <p
+                            className={`text-sm font-semibold leading-snug sm:text-base ${
+                              isDone
+                                ? "text-muted-foreground"
+                                : "text-foreground"
+                            }`}
+                          >
+                            {mission.title}
+                          </p>
+                          <p className="mt-1 font-mono text-[10px] font-semibold tabular-nums text-muted-foreground">
+                            +{mission.xpReward} XP · +{mission.influenceReward}{" "}
+                            INF
+                          </p>
+                        </div>
+                        {isDone ? (
+                          <span className="shrink-0 text-xs font-semibold text-territory-mine">
+                            Tamamlandı
+                          </span>
+                        ) : (
+                          <span className="shrink-0 rounded border border-border px-2 py-1 font-mono text-[10px] font-semibold text-muted-foreground">
+                            Sırada
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
 
-        <article className="flex flex-col items-start border-t border-border pt-6 md:border-l md:border-t-0 md:pl-8 md:pt-0">
-          {activeTerritory ? (
-            <>
-              {goal?.territorySlug !== activeTerritory.slug && (
-                <h2 className="mt-2 text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
-                  {activeTerritory.name}
+                <Link
+                  href="/missions"
+                  className="group mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-telemetry-xp px-5 py-3 text-base font-bold text-background transition-colors hover:bg-telemetry-xp/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-telemetry-xp focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:w-auto sm:min-w-48"
+                >
+                  Görevlere Git
+                  <ArrowRight
+                    className="size-5 transition-transform group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </>
+            ) : (
+              <>
+                <h2 className="mt-3 text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
+                  Şu an hazır görev yok.
                 </h2>
-              )}
-              <p className={`mt-2 text-base font-semibold ${region.tone}`}>
-                {region.difference !== null
-                  ? activeTerritory.owner
-                    ? `${region.label} ${region.difference.toLocaleString("tr-TR")} INF fark var.`
-                    : `Kontrol için ${region.difference.toLocaleString("tr-TR")} INF daha gerekli.`
-                  : region.label}
-              </p>
-            </>
-          ) : (
-            <>
-              <h2 className="mt-2 text-2xl font-bold leading-tight">Bir hedef seç.</h2>
-              <p className="mt-2 text-base text-muted-foreground">Şehir haritasını aç.</p>
-            </>
-          )}
-          <Link href={mapHref} className="mt-5 inline-flex min-h-11 items-center gap-2 text-base font-bold text-primary hover:underline">
-            Haritada gör <ArrowRight className="size-5" aria-hidden="true" />
-          </Link>
-        </article>
-      </section>
+                <p className="mt-2 text-base text-muted-foreground">
+                  Haritada yeni bir bölge seçebilirsin.
+                </p>
+                <Link
+                  href="/map"
+                  className="group mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-telemetry-xp px-5 py-3 text-base font-bold text-background transition-colors hover:bg-telemetry-xp/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-telemetry-xp focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:w-auto sm:min-w-48"
+                >
+                  Haritaya Git
+                  <ArrowRight
+                    className="size-5 transition-transform group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </>
+            )}
+          </div>
+        </section>
+
+        <aside className="space-y-6 xl:col-span-5 xl:pt-1">
+          <section className="border-l-2 border-l-territory-mine pl-4">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[.16em] text-muted-foreground">
+              Haritadaki durumun
+            </p>
+            {activeTerritory ? (
+              <>
+                <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <h2 className="font-display text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
+                    {activeTerritory.name}
+                  </h2>
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {activeTerritory.district}
+                  </span>
+                </div>
+                <p className={`mt-1 text-sm font-semibold ${region.tone}`}>
+                  {regionSummary}
+                </p>
+                <div className="mt-4 flex items-center justify-between gap-3 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
+                  <span>
+                    {activeTerritory.viewerStatus.influenceScore.toLocaleString(
+                      "tr-TR",
+                    )}{" "}
+                    INF
+                  </span>
+                  <span>
+                    Hedef{" "}
+                    {activeTerritory.captureThreshold.toLocaleString("tr-TR")}{" "}
+                    INF
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label="Bölge etki ilerlemesi"
+                  aria-valuenow={territoryProgress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  className="mt-1.5 h-2 overflow-hidden rounded-full bg-secondary"
+                >
+                  <div
+                    className="h-full rounded-full transition-[width]"
+                    style={{
+                      width: `${territoryProgress}%`,
+                      backgroundColor: territoryColor,
+                    }}
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 className="mt-1.5 font-display text-2xl font-bold leading-tight">
+                  Bir hedef seç.
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Şehir haritasını aç ve bölgeni seç.
+                </p>
+              </>
+            )}
+            <Link
+              href={mapHref}
+              className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+            >
+              Haritada gör
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </section>
+
+          <section className="border-l-2 border-l-border pl-4">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[.16em] text-muted-foreground">
+              Şehirdeki yarış
+            </p>
+            {currentRank ? (
+              <>
+                <div className="mt-1.5 flex items-end gap-3">
+                  <p className="font-display text-4xl font-bold leading-none tabular-nums text-territory-mine sm:text-5xl">
+                    #{currentRank.rank}
+                  </p>
+                  <div className="pb-0.5">
+                    <p className="text-sm font-bold text-foreground">
+                      {currentRank.rank === 1
+                        ? "Zirvedesin."
+                        : `${currentRank.rank}. sıradasın.`}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
+                      {currentRank.xp.toLocaleString("tr-TR")} XP
+                    </p>
+                  </div>
+                </div>
+                <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+                  {currentRank.rank === 1
+                    ? "Yerini korumak için görevlere devam et."
+                    : playerAhead
+                      ? `${playerAhead.displayName}’i geçmek için ${Math.max(
+                          0,
+                          playerAhead.xp - currentRank.xp,
+                        ).toLocaleString("tr-TR")} XP kazan.`
+                      : "Sıranı yükseltmek için görevleri tamamla."}
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 className="mt-1.5 font-display text-2xl font-bold leading-tight">
+                  Yarışa katıl.
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  İlk Eskişehir görevini tamamla.
+                </p>
+              </>
+            )}
+            <Link
+              href={currentRank ? "/leaderboard" : "/missions"}
+              className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+            >
+              {currentRank ? "Sıralamayı gör" : "Görevlere git"}
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }

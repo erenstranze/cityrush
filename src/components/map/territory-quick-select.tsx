@@ -33,7 +33,7 @@ export function TerritoryQuickSelect({
   }, [query, territories]);
 
   return (
-    <div className="w-64 sm:w-72 rounded-lg border border-border bg-card shadow-sm">
+    <div className="w-56 rounded-lg border border-border bg-card/95 sm:w-64">
       <div className="relative flex items-center">
         <Search
           className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground"

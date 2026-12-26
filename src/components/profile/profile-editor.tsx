@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -14,6 +13,7 @@ import {
   useUpdateProfile,
   type ProfileQueryResponse,
 } from "@/hooks/use-profile";
+import { ACTIVE_CITY } from "@/lib/city-config";
 import { getXpRangeForLevel } from "@/lib/game-rules";
 import { cn } from "@/lib/utils";
 import {
@@ -22,7 +22,10 @@ import {
   type UpdateProfileInput,
 } from "@/lib/validations/profile";
 
-const AVATAR_COLOR_LABELS: Record<(typeof AVATAR_COLOR_OPTIONS)[number]["label"], string> = {
+const AVATAR_COLOR_LABELS: Record<
+  (typeof AVATAR_COLOR_OPTIONS)[number]["label"],
+  string
+> = {
   Amber: "Kehribar",
   Cyan: "Turkuaz",
   Purple: "Mor",
@@ -31,10 +34,46 @@ const AVATAR_COLOR_LABELS: Record<(typeof AVATAR_COLOR_OPTIONS)[number]["label"]
   Slate: "Gri",
 };
 
+const AVATAR_DARK_TEXT = "#0B1420";
+const AVATAR_LIGHT_TEXT = "#FFFFFF";
+
+function getAvatarTextColor(hexColor: string) {
+  const match = /^#([0-9a-f]{6})$/i.exec(hexColor);
+  if (!match) {
+    return AVATAR_LIGHT_TEXT;
+  }
+
+  const value = Number.parseInt(match[1], 16);
+  const channels = [
+    (value >> 16) & 255,
+    (value >> 8) & 255,
+    value & 255,
+  ];
+  const [r, g, b] = channels.map((channel) => {
+    const normalized = channel / 255;
+    return normalized <= 0.03928
+      ? normalized / 12.92
+      : ((normalized + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const darkLuminance = 0.015;
+  const contrastWithDark =
+    (luminance + 0.05) / (darkLuminance + 0.05);
+  const contrastWithLight = 1.05 / (luminance + 0.05);
+
+  return contrastWithDark >= contrastWithLight
+    ? AVATAR_DARK_TEXT
+    : AVATAR_LIGHT_TEXT;
+}
+
 export function ProfileEditor({
   initialData,
+  cityRank,
+  ownedTerritoryCount,
 }: {
   initialData: ProfileQueryResponse;
+  cityRank: number | null;
+  ownedTerritoryCount: number;
 }) {
   const { data } = useProfile(initialData);
   const updateProfile = useUpdateProfile();
@@ -66,8 +105,12 @@ export function ProfileEditor({
     });
   }, [profile.avatarColor, profile.bio, profile.displayName, reset]);
 
-  const selectedColor = useWatch({ control, name: "avatarColor" }) ?? profile.avatarColor;
+  const selectedColor =
+    useWatch({ control, name: "avatarColor" }) ?? profile.avatarColor;
   const bioLength = (useWatch({ control, name: "bio" }) ?? "").length;
+  const avatarTextColor = getAvatarTextColor(selectedColor);
+  const initials = profile.displayName.slice(0, 2).toLocaleUpperCase("tr-TR");
+
   const xpBounds = getXpRangeForLevel(profile.level);
   const levelSpan = Math.max(
     1,
@@ -82,9 +125,7 @@ export function ProfileEditor({
       ),
     ),
   );
-
   const xpToNextLevel = Math.max(0, xpBounds.nextLevelTargetXp - profile.xp);
-  const nextLevel = profile.level + 1;
 
   async function onSubmit(values: UpdateProfileInput) {
     setSavedNotice(false);
@@ -100,54 +141,78 @@ export function ProfileEditor({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
       <header className="border-b border-border pb-4">
-        <h1 className="font-display text-3xl font-bold tracking-tight">Oyuncu Profili</h1>
+        <p className="game-section-label">
+          Oyuncu Kartı · {ACTIVE_CITY.city}
+        </p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
+          Oyuncu Profili
+        </h1>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="border-border bg-card lg:col-span-5">
-          <CardContent className="space-y-6 pt-2">
-            <div className="flex items-start gap-4">
-              <div
-                className="flex size-20 shrink-0 items-center justify-center rounded-xl border border-border font-display text-2xl font-bold text-background"
-                style={{ backgroundColor: selectedColor }}
-                aria-hidden="true"
-              >
-                {profile.displayName.slice(0, 2).toUpperCase()}
-              </div>
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="break-words font-display text-2xl font-bold leading-tight tracking-tight text-foreground">
-                  {profile.displayName}
-                </p>
-                <p className="break-all text-sm font-medium text-muted-foreground">
-                  @{profile.username}
-                </p>
-                {profile.bio.trim() ? (
-                  <p className="line-clamp-3 pt-1 text-sm leading-relaxed text-muted-foreground">
-                    {profile.bio}
-                  </p>
-                ) : null}
-              </div>
+      <div className="grid gap-6 xl:grid-cols-12 xl:items-start">
+        <section
+          aria-label="Oyuncu özeti"
+          className="overflow-hidden rounded-xl border border-border bg-card xl:col-span-7"
+        >
+          <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-start sm:p-7">
+            <div
+              className="flex size-20 shrink-0 items-center justify-center rounded-2xl border border-border font-display text-3xl font-bold sm:size-24 sm:text-4xl"
+              style={{
+                backgroundColor: selectedColor,
+                color: avatarTextColor,
+              }}
+              aria-hidden="true"
+            >
+              {initials}
             </div>
+            <div className="min-w-0 flex-1">
+              <h2 className="break-words font-display text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl">
+                {profile.displayName}
+              </h2>
+              <p className="mt-1 break-all font-mono text-sm font-medium text-muted-foreground">
+                @{profile.username}
+              </p>
+              {profile.bio.trim() ? (
+                <p className="mt-3 line-clamp-3 max-w-prose text-sm leading-relaxed text-muted-foreground">
+                  {profile.bio}
+                </p>
+              ) : (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Henüz bir biyografi eklemedin.
+                </p>
+              )}
+            </div>
+          </div>
 
-            <div className="flex items-center justify-between gap-3 border-t border-border pt-5">
+          <div className="border-t border-border bg-secondary/35 px-5 py-5 sm:px-7 sm:py-6">
+            <div className="flex items-end justify-between gap-4">
               <div>
-                <p className="text-sm font-semibold text-muted-foreground">Toplam XP</p>
-                <p className="mt-1 font-display text-4xl font-bold tabular-nums text-telemetry-xp">
-                  {profile.xp.toLocaleString("tr-TR")} <span className="text-xl">XP</span>
+                <p className="game-section-label">Seviye</p>
+                <p className="mt-1 font-display text-5xl font-bold leading-none text-primary sm:text-6xl">
+                  {profile.level}
                 </p>
               </div>
-              <span className="rounded-md bg-primary px-3 py-2 font-display text-base font-bold text-primary-foreground">
-                Seviye {profile.level}
-              </span>
+              <div className="text-right">
+                <p className="game-section-label">Toplam XP</p>
+                <p className="mt-1 font-display text-4xl font-bold leading-none tabular-nums text-telemetry-xp sm:text-5xl">
+                  {profile.xp.toLocaleString("tr-TR")}
+                  <span className="ml-1 font-display text-lg font-bold sm:text-xl">
+                    XP
+                  </span>
+                </p>
+              </div>
             </div>
-
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm font-semibold tabular-nums">
-                <span className="text-foreground">Seviye {nextLevel}’ya {xpToNextLevel.toLocaleString("tr-TR")} XP kaldı</span>
-                <span className="text-muted-foreground">
-                  {profile.xp.toLocaleString("tr-TR")} / {xpBounds.nextLevelTargetXp.toLocaleString("tr-TR")} XP
+            <div className="mt-5 space-y-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm font-semibold">
+                <span className="text-foreground">
+                  Sonraki seviyeye{" "}
+                  {xpToNextLevel.toLocaleString("tr-TR")} XP kaldı
+                </span>
+                <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                  {profile.xp.toLocaleString("tr-TR")} /{" "}
+                  {xpBounds.nextLevelTargetXp.toLocaleString("tr-TR")} XP
                 </span>
               </div>
               <div
@@ -156,26 +221,59 @@ export function ProfileEditor({
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-label="Seviye ilerleme durumu"
-                className="h-2 w-full overflow-hidden rounded-full bg-secondary"
+                className="h-2.5 w-full overflow-hidden rounded-full bg-secondary"
               >
                 <div
-                  className="h-full bg-telemetry-xp transition-all duration-300"
+                  className="h-full rounded-full bg-telemetry-xp transition-all duration-300"
                   style={{ width: `${levelProgressPct}%` }}
                 />
               </div>
             </div>
+          </div>
 
-          </CardContent>
-        </Card>
+          <dl className="grid grid-cols-2 divide-x divide-border border-t border-border">
+            <div className="px-5 py-4 sm:px-7 sm:py-5">
+              <dt className="game-section-label">Şehir sıralaması</dt>
+              <dd className="mt-1.5 font-display text-3xl font-bold leading-none tabular-nums text-territory-mine sm:text-4xl">
+                {cityRank ? `#${cityRank}` : "—"}
+              </dd>
+              <dd className="mt-1.5 text-xs font-medium text-muted-foreground">
+                {cityRank
+                  ? `${ACTIVE_CITY.city} · tüm zamanlar`
+                  : "Henüz sıralanmadı"}
+              </dd>
+            </div>
+            <div className="px-5 py-4 sm:px-7 sm:py-5">
+              <dt className="game-section-label">Kontrol edilen bölge</dt>
+              <dd className="mt-1.5 font-display text-3xl font-bold leading-none tabular-nums text-territory-team sm:text-4xl">
+                {ownedTerritoryCount.toLocaleString("tr-TR")}
+              </dd>
+              <dd className="mt-1.5 text-xs font-medium text-muted-foreground">
+                {ownedTerritoryCount > 0
+                  ? `${ACTIVE_CITY.city} bölgeleri`
+                  : "Henüz bölgen yok"}
+              </dd>
+            </div>
+          </dl>
+        </section>
 
-        {/* Server-Authoritative Profile Edit Form */}
-        <Card className="border-border bg-card lg:col-span-7">
-          <CardHeader className="pb-4">
-            <CardTitle className="text-base font-medium">
-              Profil Bilgilerini Düzenle
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
+        <section
+          aria-labelledby="profile-edit-heading"
+          className="rounded-xl border border-border bg-card xl:col-span-5"
+        >
+          <div className="border-b border-border px-5 py-4 sm:px-6">
+            <h2
+              id="profile-edit-heading"
+              className="text-lg font-bold tracking-tight"
+            >
+              Profilini Düzenle
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Görünen adını, biyografini ve avatar rengini güncelle.
+            </p>
+          </div>
+
+          <div className="p-5 sm:p-6">
             <form
               onSubmit={handleSubmit(onSubmit)}
               noValidate
@@ -197,10 +295,10 @@ export function ProfileEditor({
               {savedNotice && !isDirty ? (
                 <div
                   role="status"
-                  className="flex items-center gap-2 rounded-md border border-telemetry-success/40 bg-telemetry-success/10 px-3 py-2 text-xs text-telemetry-success"
+                  className="flex items-center gap-2 rounded-md border border-telemetry-success/40 bg-telemetry-success/10 px-3 py-2 text-sm text-telemetry-success"
                 >
                   <Check className="size-4 shrink-0" aria-hidden="true" />
-                <span>Profilin güncellendi.</span>
+                  <span>Profilin güncellendi.</span>
                 </div>
               ) : null}
 
@@ -277,7 +375,7 @@ export function ProfileEditor({
                 <div
                   role="group"
                   aria-label="Avatar rengi seçimi"
-                  className="flex flex-wrap gap-3"
+                  className="flex flex-wrap gap-2.5"
                 >
                   {AVATAR_COLOR_OPTIONS.map((option) => {
                     const active = selectedColor === option.value;
@@ -297,15 +395,13 @@ export function ProfileEditor({
                           })
                         }
                         className={cn(
-                          "size-9 rounded-full border-2 border-white shadow-sm ring-1 ring-border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                          "size-10 rounded-full border border-border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50",
                           active
                             ? "ring-2 ring-primary ring-offset-2"
                             : "hover:scale-105",
                         )}
                         style={{ backgroundColor: option.value }}
-                      >
-                        <span className="sr-only">{colorLabel}</span>
-                      </button>
+                      />
                     );
                   })}
                 </div>
@@ -316,11 +412,11 @@ export function ProfileEditor({
                 ) : null}
               </div>
 
-              <div className="flex justify-end border-t border-border pt-4">
+              <div className="flex border-t border-border pt-5">
                 <Button
                   type="submit"
                   disabled={updateProfile.isPending || !isDirty}
-                  className="min-h-11 px-5 text-sm font-bold"
+                  className="min-h-11 w-full px-5 text-sm font-bold sm:ml-auto sm:w-auto"
                 >
                   {updateProfile.isPending ? (
                     <>
@@ -336,8 +432,8 @@ export function ProfileEditor({
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </div>
     </div>
   );

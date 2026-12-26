@@ -179,7 +179,7 @@ export function ensureTerritoryLayers(
       source: TERRITORY_SOURCE_ID,
       filter: ["==", ["get", "territorySlug"], selectedSlug ?? ""],
       paint: {
-        "line-color": "#17212B",
+        "line-color": "#F1F5F9",
         "line-width": 2.6,
         "line-opacity": 0.95,
       },
@@ -211,8 +211,8 @@ export function ensureTerritoryLayers(
         "text-padding": 8,
       },
       paint: {
-        "text-color": "#17212B",
-        "text-halo-color": "#FFFFFF",
+        "text-color": "#F1F5F9",
+        "text-halo-color": "#0B1420",
         "text-halo-width": 1.8,
       },
     });

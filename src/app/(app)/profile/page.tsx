@@ -3,6 +3,10 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ProfileEditor } from "@/components/profile/profile-editor";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  getLeaderboard,
+  getOwnedTerritoryCount,
+} from "@/server/services/leaderboard.service";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getProfileByAuthUserId } from "@/server/services/profile.service";
 
@@ -12,11 +16,14 @@ export const metadata: Metadata = {
 
 function ProfileSkeleton() {
   return (
-    <div className="space-y-6">
-      <Skeleton className="h-12 w-64" />
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Skeleton className="h-72 lg:col-span-5" />
-        <Skeleton className="h-96 lg:col-span-7" />
+    <div className="space-y-5">
+      <div className="space-y-2 border-b border-border pb-4">
+        <Skeleton className="h-3 w-40" />
+        <Skeleton className="h-9 w-52" />
+      </div>
+      <div className="grid gap-6 xl:grid-cols-12">
+        <Skeleton className="h-[420px] rounded-xl xl:col-span-7" />
+        <Skeleton className="h-[460px] rounded-xl xl:col-span-5" />
       </div>
     </div>
   );
@@ -37,12 +44,19 @@ async function ProfileContent() {
     redirect("/dashboard");
   }
 
+  const [leaderboard, ownedTerritoryCount] = await Promise.all([
+    getLeaderboard("all", profile.id),
+    getOwnedTerritoryCount(profile.id),
+  ]);
+
   return (
     <ProfileEditor
       initialData={{
         profile,
         email: user.email ?? null,
       }}
+      cityRank={leaderboard.currentUser?.rank ?? null}
+      ownedTerritoryCount={ownedTerritoryCount}
     />
   );
 }

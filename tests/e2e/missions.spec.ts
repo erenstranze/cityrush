@@ -17,7 +17,7 @@ test.describe("CityRush Missions Engine", () => {
     expect(apiRes.status()).toBe(401);
   });
 
-  test("login -> dashboard -> missions -> complete -> verify XP on profile", async ({
+  test("login -> missions -> CHECK_IN detail -> start/continue gameplay on map", async ({
     page,
   }) => {
     const email = process.env.E2E_USER_EMAIL;
@@ -25,7 +25,7 @@ test.describe("CityRush Missions Engine", () => {
 
     test.skip(
       !email || !password,
-      "Set E2E_USER_EMAIL and E2E_USER_PASSWORD in an unrestricted DB network to run the live mission completion E2E test.",
+      "Set E2E_USER_EMAIL and E2E_USER_PASSWORD in an unrestricted DB network to run the live CHECK_IN gameplay E2E test.",
     );
 
     await page.goto("/login");
@@ -37,24 +37,32 @@ test.describe("CityRush Missions Engine", () => {
     await page.getByRole("link", { name: "Missions" }).click();
     await expect(page).toHaveURL(/\/missions/);
 
-    const completeBtn = page
-      .getByRole("button", { name: "Görevi tamamla" })
+    // CHECK_IN görevleri listeden doğrudan tamamlanamaz.
+    await expect(page.getByRole("button", { name: /Tamamla/i })).toHaveCount(0);
+
+    const checkInCard = page
+      .locator("article")
+      .filter({ hasText: "Noktayı Doğrula" })
       .first();
-    await expect(completeBtn).toBeVisible();
-    await completeBtn.click();
+    await expect(checkInCard).toBeVisible();
 
-    await expect(page.getByRole("status").filter({ hasText: /XP.*etki/ })).toBeVisible({ timeout: 10_000 });
+    const checkInCta = checkInCard.getByRole("link", {
+      name: /GÖREVE BAŞLA|HARİTADA DEVAM ET/i,
+    });
+    await expect(checkInCta).toBeVisible();
+    await checkInCta.click();
 
-    await page.getByRole("link", { name: "Profile" }).click();
-    await expect(page).toHaveURL(/\/profile/);
-    await expect(page.getByText(/Toplam XP/)).toBeVisible();
+    if (page.url().includes("/missions/")) {
+      await expect(
+        page.getByRole("button", { name: /GÖREVİ TAMAMLA|Tamamla/i }),
+      ).toHaveCount(0);
+      await page.getByRole("button", { name: /GÖREVE BAŞLA/i }).click();
+    }
 
-    await page.getByRole("link", { name: "Leaderboard" }).click();
-    await expect(page).toHaveURL(/\/leaderboard/);
-    await expect(page.getByText("Oyuncu sıralaması")).toBeVisible();
-
-    await page.getByRole("link", { name: "Activity" }).click();
-    await expect(page).toHaveURL(/\/activity/);
-    await expect(page.getByText(/görevini tamamladı/).first()).toBeVisible();
+    await expect(page).toHaveURL(/\/map/, { timeout: 15_000 });
+    await expect(page.getByText(/Aktif görev · Check-in/)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /GÖREVİ DOĞRULA/i }),
+    ).toBeVisible();
   });
 });

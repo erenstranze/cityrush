@@ -4,6 +4,125 @@
  */
 
 export const XP_PER_LEVEL_BASE = 250;
+export const CHECK_IN_RADIUS_METERS = 50;
+export const CHECK_IN_MAX_ACCURACY_METERS = 60;
+
+export interface GeoCoordinate {
+  latitude: number;
+  longitude: number;
+}
+
+export function isValidLatitude(latitude: number): boolean {
+  return Number.isFinite(latitude) && latitude >= -90 && latitude <= 90;
+}
+
+export function isValidLongitude(longitude: number): boolean {
+  return Number.isFinite(longitude) && longitude >= -180 && longitude <= 180;
+}
+
+/**
+ * Great-circle distance between two WGS84 points using the Haversine formula.
+ * Returns meters.
+ */
+export function calculateDistanceMeters(
+  from: GeoCoordinate,
+  to: GeoCoordinate,
+): number {
+  const earthRadiusMeters = 6_371_000;
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+
+  const lat1 = toRadians(from.latitude);
+  const lat2 = toRadians(to.latitude);
+  const deltaLat = toRadians(to.latitude - from.latitude);
+  const deltaLng = toRadians(to.longitude - from.longitude);
+
+  const rawA =
+    Math.sin(deltaLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLng / 2) ** 2;
+  const a = Math.min(1, Math.max(0, rawA));
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+  return earthRadiusMeters * c;
+}
+
+export interface CheckInLocationInput {
+  targetLatitude: number;
+  targetLongitude: number;
+  playerLatitude: number;
+  playerLongitude: number;
+  accuracyMeters: number;
+}
+
+export type CheckInLocationEvaluation =
+  | {
+      valid: true;
+      inRange: boolean;
+      distanceMeters: number;
+      remainingMeters: number;
+      radiusMeters: number;
+      accuracyMeters: number;
+    }
+  | {
+      valid: false;
+      code:
+        | "INVALID_COORDINATES"
+        | "INVALID_ACCURACY"
+        | "LOCATION_ACCURACY_TOO_LOW";
+      message: string;
+    };
+
+/**
+ * Pure CHECK_IN location check shared by server validation and future client UI.
+ * Does not make trust decisions on its own: callers must still treat coordinates
+ * as untrusted input and enforce all mission/session rules server-side.
+ */
+export function evaluateCheckInLocation(
+  input: CheckInLocationInput,
+): CheckInLocationEvaluation {
+  if (
+    !isValidLatitude(input.targetLatitude) ||
+    !isValidLongitude(input.targetLongitude) ||
+    !isValidLatitude(input.playerLatitude) ||
+    !isValidLongitude(input.playerLongitude)
+  ) {
+    return {
+      valid: false,
+      code: "INVALID_COORDINATES",
+      message: "Konum koordinatları geçersiz.",
+    };
+  }
+
+  if (!Number.isFinite(input.accuracyMeters) || input.accuracyMeters < 0) {
+    return {
+      valid: false,
+      code: "INVALID_ACCURACY",
+      message: "Konum doğruluğu geçersiz.",
+    };
+  }
+
+  if (input.accuracyMeters > CHECK_IN_MAX_ACCURACY_METERS) {
+    return {
+      valid: false,
+      code: "LOCATION_ACCURACY_TOO_LOW",
+      message: "Konum doğruluğu check-in için yeterli değil.",
+    };
+  }
+
+  const distanceMeters = calculateDistanceMeters(
+    { latitude: input.playerLatitude, longitude: input.playerLongitude },
+    { latitude: input.targetLatitude, longitude: input.targetLongitude },
+  );
+  const inRange = distanceMeters <= CHECK_IN_RADIUS_METERS;
+
+  return {
+    valid: true,
+    inRange,
+    distanceMeters,
+    remainingMeters: Math.max(0, CHECK_IN_RADIUS_METERS - distanceMeters),
+    radiusMeters: CHECK_IN_RADIUS_METERS,
+    accuracyMeters: input.accuracyMeters,
+  };
+}
 
 /**
  * Calculates player level from cumulative XP.

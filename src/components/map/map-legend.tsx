@@ -35,7 +35,7 @@ export function MapLegend() {
   return (
     <aside
       aria-label="Bölge renkleri: sen, takım, rakip ve sahipsiz"
-      className="rounded-md border border-border bg-card px-3 py-2 shadow-sm"
+      className="max-w-[calc(100vw-5.5rem)] rounded-md border border-border bg-card/95 px-2.5 py-1.5 md:max-w-md"
     >
       <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         {LEGEND_ITEMS.map((item) => (

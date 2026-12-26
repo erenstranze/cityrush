@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { io } from "next/cache";
 import { Suspense } from "react";
 import { ESKISEHIR_MISSIONS, ESKISEHIR_TERRITORIES } from "@/db/seed-data";
 import { ACTIVE_CITY } from "@/lib/city-config";
@@ -12,6 +13,7 @@ async function HomeAuthActions() {
   let isAuthenticated = false;
 
   if (hasPublicSupabaseEnv()) {
+    await io();
     const supabase = await createSupabaseServerClient();
     const {
       data: { user },
@@ -64,21 +66,21 @@ export default function HomePage() {
           CityRush · Eskişehir
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">
-          {ACTIVE_CITY.city} Kentsel Hakimiyet Platformu
+          {ACTIVE_CITY.city} Sokak Hakimiyeti
         </h1>
         <p className="text-sm text-muted-foreground">
-          Supabase Auth, Drizzle profil senkronizasyonu, korumalı uygulama kabuğu
-          ve profil düzenleme altyapısı aktif.
+          Görevleri tamamla, bölgeleri ele geçir ve şehir sıralamasında
+          yükselmek için sahaya çık.
         </p>
 
         <div className="grid grid-cols-2 gap-3 border-y border-border py-4 font-mono text-xs">
           <div>
             <span className="text-muted-foreground">Bölgeler:</span>{" "}
-            <span>{ESKISEHIR_TERRITORIES.length} {ACTIVE_CITY.city} Territory</span>
+            <span>{ESKISEHIR_TERRITORIES.length} {ACTIVE_CITY.city} bölgesi</span>
           </div>
           <div>
             <span className="text-muted-foreground">Görevler:</span>{" "}
-            <span>{ESKISEHIR_MISSIONS.length} Seed Mission</span>
+            <span>{ESKISEHIR_MISSIONS.length} aktif görev</span>
           </div>
         </div>
 

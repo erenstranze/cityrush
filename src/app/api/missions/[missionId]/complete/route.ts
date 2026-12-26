@@ -58,10 +58,16 @@ export async function POST(
       );
     }
 
+    const body = parsedBody.data;
+    const isCheckInPayload = "latitude" in body;
+
     const result = await completeMission({
       authUserId: user.id,
       missionId: parsedParams.data.missionId,
-      territoryId: parsedBody.data.territoryId,
+      territoryId: isCheckInPayload ? undefined : body.territoryId,
+      latitude: isCheckInPayload ? body.latitude : undefined,
+      longitude: isCheckInPayload ? body.longitude : undefined,
+      accuracy: isCheckInPayload ? body.accuracy : undefined,
     });
 
     return NextResponse.json(result, { status: 200 });

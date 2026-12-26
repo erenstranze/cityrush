@@ -53,7 +53,7 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
       </section>
 
       <footer className="mx-auto w-full max-w-md text-center font-mono text-[11px] text-muted-foreground">
-        CityRush Tactical Urban Grid · {ACTIVE_CITY.city} MVP
+        CityRush · {ACTIVE_CITY.city} Sokak Hakimiyeti
       </footer>
     </main>
   );
