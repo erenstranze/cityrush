@@ -38,3 +38,13 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 Apply `supabase/migrations/0005_city_territories.sql` before deploying the city-aware app, then run `npm run db:seed:eskisehir` to create or update the Eskişehir H3 territories and missions. The seed is repeatable and does not delete profiles, territory ownership, influence, activity, or completion history. Existing territory rows are tagged as legacy Ankara data by the migration and remain stored.
 
+
+# Player progress reset (admin CLI)
+
+Reset one real account's mission progress (demo accounts, the city seed, and every other profile are protected). The command is CLI-only; there is no web route for it.
+
+```bash
+ALLOW_PLAYER_PROGRESS_RESET=true npm run db:reset-player -- --username <username> --confirm RESET:<username> --apply
+```
+
+Target selection (exactly one required): `--username <username>` or `--profile-id <id>`. The target must be a real auth-backed profile, and `--confirm` must be the exact token `RESET:<username>`. `--apply` and `ALLOW_PLAYER_PROGRESS_RESET=true` are required safety gates.

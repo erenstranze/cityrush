@@ -1,5 +1,6 @@
 import { config } from "dotenv";
 import { ACTIVE_CITY } from "@/lib/city-config";
+import { seedDemoPlayers } from "./demo-seed";
 import { getDb, missions, territories } from "./index";
 import { ESKISEHIR_MISSIONS, ESKISEHIR_TERRITORIES } from "./seed-data";
 
@@ -14,7 +15,7 @@ async function seed() {
   }
 
   const db = getDb();
-  await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const territoryIds = new Map<string, string>();
 
     for (const territory of ESKISEHIR_TERRITORIES) {
@@ -88,11 +89,23 @@ async function seed() {
           },
         });
     }
+
+    if (process.argv.includes("--no-demo")) {
+      return { demo: null };
+    }
+
+    const demo = await seedDemoPlayers(tx);
+    return { demo };
   });
 
   console.log(
     `Seeded ${ESKISEHIR_TERRITORIES.length} ${ACTIVE_CITY.city} territories and ${ESKISEHIR_MISSIONS.length} missions. Existing users, ownership, and history were preserved.`,
   );
+  if (result.demo) {
+    console.log(
+      `Seeded ${result.demo.players} demo players (${result.demo.completions} completions, ${result.demo.influences} Influence rows, ${result.demo.activities} activity events, ${result.demo.demoOwnedTerritories} demo-owned territories). Real player data was not modified.`,
+    );
+  }
   process.exit(0);
 }
 

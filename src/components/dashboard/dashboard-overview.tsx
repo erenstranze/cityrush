@@ -12,8 +12,18 @@ interface DashboardLeaderboard {
     displayName: string;
     xp: number;
     rank: number;
+    influence: number;
+    ownedTerritories: number;
   }>;
-  currentUser: { id: string; xp: number; rank: number } | null;
+  currentUser: {
+    id: string;
+    xp: number;
+    rank: number;
+    influence: number;
+    ownedTerritories: number;
+    playerAhead: { id: string; displayName: string; xp: number; rank: number } | null;
+    xpToAhead: number | null;
+  } | null;
 }
 
 export interface DashboardGoal {
@@ -156,12 +166,27 @@ export function DashboardOverview({
     ),
   );
   const currentRank = leaderboard.currentUser;
-  const playerAhead = currentRank
-    ? leaderboard.entries.find(
-        (entry) => entry.rank === currentRank.rank - 1,
-      )
-    : undefined;
+  const playerAhead =
+    currentRank?.playerAhead ??
+    (currentRank
+      ? leaderboard.entries.find(
+          (entry) => entry.rank === currentRank.rank - 1,
+        ) ?? null
+      : null);
+  const xpToAhead = currentRank
+    ? currentRank.xpToAhead ??
+      (playerAhead ? Math.max(0, playerAhead.xp - currentRank.xp) : null)
+    : null;
   const region = territoryStatus(activeTerritory);
+  const goalStatusLine = goal
+    ? activeTerritory && activeTerritory.slug === goal.territorySlug
+      ? activeTerritory.viewerStatus.isOwner
+        ? "Bölgeni güçlendir."
+        : activeTerritory.owner
+          ? `${activeTerritory.owner.displayName} kontrolündeki bölgeyi ele geçir.`
+          : "Sahipsiz bölgeyi kontrol altına al."
+      : "Bölgeyi güçlendir."
+    : null;
   const mapHref = activeTerritory
     ? `/map?territory=${encodeURIComponent(activeTerritory.slug)}`
     : "/map";
@@ -229,7 +254,7 @@ export function DashboardOverview({
                       {goal.territoryName}
                     </h2>
                     <p className="mt-2 text-base font-semibold text-muted-foreground">
-                      Bölgeyi güçlendir.
+                      {goalStatusLine ?? "Bölgeyi güçlendir."}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -309,7 +334,7 @@ export function DashboardOverview({
                   href="/missions"
                   className="group mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-telemetry-xp px-5 py-3 text-base font-bold text-background transition-colors hover:bg-telemetry-xp/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-telemetry-xp focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:w-auto sm:min-w-48"
                 >
-                  Görevlere Git
+                  GÖREVE GİT
                   <ArrowRight
                     className="size-5 transition-transform group-hover:translate-x-1"
                     aria-hidden="true"
@@ -412,9 +437,9 @@ export function DashboardOverview({
             </p>
             {currentRank ? (
               <>
-                <div className="mt-1.5 flex items-end gap-3">
+                <div className="mt-1.5 flex flex-wrap items-end gap-x-3 gap-y-1">
                   <p className="font-display text-4xl font-bold leading-none tabular-nums text-territory-mine sm:text-5xl">
-                    #{currentRank.rank}
+                    Şehirde #{currentRank.rank}
                   </p>
                   <div className="pb-0.5">
                     <p className="text-sm font-bold text-foreground">
@@ -422,8 +447,11 @@ export function DashboardOverview({
                         ? "Zirvedesin."
                         : `${currentRank.rank}. sıradasın.`}
                     </p>
-                    <p className="mt-0.5 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
-                      {currentRank.xp.toLocaleString("tr-TR")} XP
+                    <p className="mt-0.5 font-mono text-[11px] font-semibold tabular-nums text-territory-mine">
+                      {currentRank.ownedTerritories.toLocaleString("tr-TR")} bölge ·{" "}
+                      <span className="text-telemetry-influence">
+                        {currentRank.influence.toLocaleString("tr-TR")} INF
+                      </span>
                     </p>
                   </div>
                 </div>
@@ -431,10 +459,9 @@ export function DashboardOverview({
                   {currentRank.rank === 1
                     ? "Yerini korumak için görevlere devam et."
                     : playerAhead
-                      ? `${playerAhead.displayName}’i geçmek için ${Math.max(
-                          0,
-                          playerAhead.xp - currentRank.xp,
-                        ).toLocaleString("tr-TR")} XP kazan.`
+                      ? `${playerAhead.displayName} önünde; aradaki ${(
+                          xpToAhead ?? 0
+                        ).toLocaleString("tr-TR")} XP farkı kapatmak için görev kazan.`
                       : "Sıranı yükseltmek için görevleri tamamla."}
                 </p>
               </>

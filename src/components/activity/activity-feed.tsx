@@ -2,74 +2,39 @@
 
 import { Activity, ArrowUpRight, MapPin, Target, UserRoundPlus } from "lucide-react";
 import { useActivity } from "@/hooks/use-cityrush-feeds";
+import {
+  formatActivityAction,
+  formatActivitySecondary,
+  formatActivityTime,
+  getNumericMetadata,
+} from "@/lib/activity-format";
 
-interface ActivityItem {
-  id: string;
-  type: string;
-  metadata: Record<string, unknown>;
-  createdAt: string;
-  actorName: string;
-  username: string;
-  territoryName: string | null;
-  missionTitle: string | null;
-}
-
-const EVENT_STYLE: Record<string, {
-  icon: typeof Target;
-  color: string;
-  title: (item: ActivityItem) => string;
-  secondary?: (item: ActivityItem) => string | null;
-}> = {
+const EVENT_STYLES: Record<
+  string,
+  { icon: typeof Target; color: string }
+> = {
   MISSION_COMPLETED: {
     icon: Target,
     color: "text-telemetry-xp bg-telemetry-xp/15",
-    title: (item) => `“${item.missionTitle ?? "Görev"}” görevini tamamladı.`,
-    secondary: (item) => item.territoryName,
   },
   TERRITORY_CAPTURED: {
     icon: MapPin,
-    color: "text-territory-mine bg-territory-mine/15",
-    title: (item) => item.territoryName
-      ? `${item.territoryName} bölgesinin kontrolünü ele geçirdi.`
-      : "Bölgenin kontrolünü ele geçirdi.",
-    secondary: (item) => {
-      const influence = getNumericMetadata(item.metadata, "actorInfluence");
-      return influence === null ? null : `${influence.toLocaleString("tr-TR")} INF`;
-    },
+    color: "text-territory-rival bg-territory-rival/15",
   },
   LEVEL_UP: {
     icon: ArrowUpRight,
     color: "text-telemetry-success bg-telemetry-success/15",
-    title: () => "seviye atladı.",
-    secondary: (item) => {
-      const level = getNumericMetadata(item.metadata, "newLevel");
-      return level === null ? null : `Seviye ${level}`;
-    },
   },
   USER_JOINED: {
     icon: UserRoundPlus,
     color: "text-territory-team bg-territory-team/15",
-    title: () => "CityRush'a katıldı.",
   },
 };
 
-function getNumericMetadata(metadata: Record<string, unknown>, key: string) {
-  const value = metadata[key];
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-function formatActivityTime(value: string) {
-  const date = new Date(value);
-  const elapsedSeconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-
-  if (!Number.isFinite(elapsedSeconds)) return "";
-  if (elapsedSeconds < 60) return "Şimdi";
-  if (elapsedSeconds < 3600) return `${Math.floor(elapsedSeconds / 60)} dk önce`;
-  if (elapsedSeconds < 86400) return `${Math.floor(elapsedSeconds / 3600)} sa önce`;
-  if (elapsedSeconds < 604800) return `${Math.floor(elapsedSeconds / 86400)} gün önce`;
-
-  return new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" }).format(date);
-}
+const FALLBACK_EVENT_STYLE = {
+  icon: Activity,
+  color: "text-muted-foreground bg-secondary",
+};
 
 export function ActivityFeed({ compact = false }: { compact?: boolean }) {
   const feed = useActivity();
@@ -81,13 +46,11 @@ export function ActivityFeed({ compact = false }: { compact?: boolean }) {
   return (
     <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
       {items.slice(0, compact ? 5 : undefined).map((item) => {
-        const event = EVENT_STYLE[item.type] ?? {
-          icon: Activity,
-          color: "text-muted-foreground bg-secondary",
-          title: () => "şehirde yeni bir hareket var.",
-        };
+        const event = EVENT_STYLES[item.type] ?? FALLBACK_EVENT_STYLE;
         const Icon = event.icon;
-        const secondary = event.secondary?.(item) ?? null;
+        const options = { territoryName: item.territoryName };
+        const action = formatActivityAction(item, options);
+        const secondary = formatActivitySecondary(item, options);
         const earnedXp = getNumericMetadata(item.metadata, "earnedXp");
         const earnedInfluence = getNumericMetadata(item.metadata, "earnedInfluence");
 
@@ -99,7 +62,7 @@ export function ActivityFeed({ compact = false }: { compact?: boolean }) {
             <div className="min-w-0 flex-1">
               <div className="flex min-w-0 items-start justify-between gap-3">
                 <p className="min-w-0 text-base leading-snug text-foreground">
-                  <strong className="font-bold">{item.actorName},</strong> {event.title(item)}
+                  <strong className="font-bold">{item.actorName},</strong> {action}
                 </p>
                 <time dateTime={item.createdAt} className="shrink-0 whitespace-nowrap pt-0.5 text-xs tabular-nums text-muted-foreground">
                   {formatActivityTime(item.createdAt)}
@@ -114,8 +77,8 @@ export function ActivityFeed({ compact = false }: { compact?: boolean }) {
                       <span className="min-w-0 break-words">{secondary}</span>
                     </span>
                   ) : null}
-                  {earnedXp !== null ? <span className="text-telemetry-xp">+{earnedXp} XP</span> : null}
-                  {earnedInfluence !== null ? <span className="text-telemetry-influence">+{earnedInfluence} INF</span> : null}
+                  {earnedXp !== null ? <span className="text-telemetry-xp">+{earnedXp.toLocaleString("tr-TR")} XP</span> : null}
+                  {earnedInfluence !== null ? <span className="text-telemetry-influence">+{earnedInfluence.toLocaleString("tr-TR")} INF</span> : null}
                 </div>
               ) : null}
             </div>

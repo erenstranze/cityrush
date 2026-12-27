@@ -1,5 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import {
+  activityEvents,
   getDb,
   missionCompletions,
   missionSessions,
@@ -21,7 +22,11 @@ import {
   type DbExecutor,
 } from "@/server/services/activity.service";
 import { createNotification } from "@/server/services/notification.service";
-import type { MissionCategory, TerritoryDifficulty } from "@/types/game";
+import type {
+  ActivityType,
+  MissionCategory,
+  TerritoryDifficulty,
+} from "@/types/game";
 
 export interface TerritoryListItem {
   id: string;
@@ -78,6 +83,16 @@ export interface TerritoryMissionItem {
   } | null;
 }
 
+export interface TerritoryRecentActivity {
+  id: string;
+  type: ActivityType;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+  actorName: string;
+  username: string;
+  missionTitle: string | null;
+}
+
 export interface TerritoryDetail {
   id: string;
   slug: string;
@@ -110,6 +125,7 @@ export interface TerritoryDetail {
   };
   influences: TerritoryInfluenceEntry[];
   missions: TerritoryMissionItem[];
+  recentActivity: TerritoryRecentActivity[];
 }
 
 export async function getTerritoryById(
@@ -370,6 +386,35 @@ export async function getTerritoryDetailBySlug(
     };
   });
 
+  const recentActivityRows = await executor
+    .select({
+      id: activityEvents.id,
+      type: activityEvents.type,
+      metadata: activityEvents.metadata,
+      createdAt: activityEvents.createdAt,
+      actorName: profiles.displayName,
+      username: profiles.username,
+      missionTitle: missions.title,
+    })
+    .from(activityEvents)
+    .innerJoin(profiles, eq(activityEvents.actorId, profiles.id))
+    .leftJoin(missions, eq(activityEvents.missionId, missions.id))
+    .where(eq(activityEvents.territoryId, territory.id))
+    .orderBy(desc(activityEvents.createdAt), desc(activityEvents.id))
+    .limit(5);
+
+  const recentActivity: TerritoryRecentActivity[] = recentActivityRows.map(
+    (event) => ({
+      id: event.id,
+      type: event.type,
+      metadata: event.metadata,
+      createdAt: event.createdAt.toISOString(),
+      actorName: event.actorName,
+      username: event.username,
+      missionTitle: event.missionTitle,
+    }),
+  );
+
   return {
     id: territory.id,
     slug: territory.slug,
@@ -407,6 +452,7 @@ export async function getTerritoryDetailBySlug(
     },
     influences,
     missions: mappedMissions,
+    recentActivity,
   };
 }
 

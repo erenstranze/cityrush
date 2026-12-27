@@ -1,8 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { getPublicSupabaseEnv } from "@/lib/env";
 
 export async function createSupabaseServerClient() {
+  // Auth helpers read the current time and cookies. Exclude them from every
+  // prerender pass (including partial-prefetch runtime prerenders) so the
+  // session is always resolved at request time.
+  await io();
   const cookieStore = await cookies();
   const { url, anonKey } = getPublicSupabaseEnv();
 

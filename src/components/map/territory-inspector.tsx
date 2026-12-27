@@ -15,6 +15,11 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCompleteLegacyMission } from "@/hooks/use-missions";
 import {
+  formatActivityAction,
+  formatActivitySecondary,
+  formatActivityTime,
+} from "@/lib/activity-format";
+import {
   SURFACE_TOKENS,
   TELEMETRY_TOKENS,
   TERRITORY_OWNERSHIP_TOKENS,
@@ -216,6 +221,13 @@ function TerritoryInspectorContent({
   const hasCompletedMissions = territory.missions.some(
     (mission) => !mission.isRepeatable && mission.completedCount > 0,
   );
+  const nextMission = availableMissions[0] ?? null;
+  const primaryMissionHref = nextMission
+    ? nextMission.category === "CHECK_IN" && nextMission.activeSession
+      ? "/map"
+      : `/missions/${nextMission.id}`
+    : "/missions";
+  const influenceDifference = status.viewerInfluence - status.ownerInfluence;
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-card">
@@ -251,20 +263,52 @@ function TerritoryInspectorContent({
 
         <section className="space-y-4 border-b border-border px-5 py-5">
           {status.isRival && territory.owner ? (
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-sm text-muted-foreground">{territory.owner.displayName}</p>
-                <p className="mt-1 font-display text-2xl font-bold tabular-nums text-territory-rival">
-                  {status.ownerInfluence.toLocaleString("tr-TR")} INF
-                </p>
+            <>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-territory-rival">
+                    Rakip
+                  </p>
+                  <p className="mt-1 text-base font-bold leading-tight text-foreground">
+                    {territory.owner.displayName}
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-bold tabular-nums text-territory-rival">
+                    {status.ownerInfluence.toLocaleString("tr-TR")} INF
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-territory-mine">
+                    Sen
+                  </p>
+                  <p className="mt-1 text-base font-bold leading-tight text-foreground">
+                    {territory.viewerStatus.rank
+                      ? `#${territory.viewerStatus.rank} sırada`
+                      : "Henüz etkin yok"}
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-bold tabular-nums text-territory-mine">
+                    {status.viewerInfluence.toLocaleString("tr-TR")} INF
+                  </p>
+                </div>
               </div>
-              <div className="text-right">
-                <p className="text-sm text-muted-foreground">Sen</p>
-                <p className="mt-1 font-display text-2xl font-bold tabular-nums text-territory-mine">
-                  {status.viewerInfluence.toLocaleString("tr-TR")} INF
-                </p>
+              <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-secondary/60 px-3 py-2 text-sm font-bold">
+                <span className="text-muted-foreground">Influence farkı</span>
+                <span
+                  className={
+                    influenceDifference > 0
+                      ? "tabular-nums text-telemetry-success"
+                      : influenceDifference < 0
+                        ? "tabular-nums text-territory-rival"
+                        : "tabular-nums text-muted-foreground"
+                  }
+                >
+                  {influenceDifference > 0
+                    ? `+${influenceDifference.toLocaleString("tr-TR")} INF öndesin`
+                    : influenceDifference < 0
+                      ? `${Math.abs(influenceDifference).toLocaleString("tr-TR")} INF geridesin`
+                      : "Eşit"}
+                </span>
               </div>
-            </div>
+            </>
           ) : (
             <div>
               <p className="font-display text-3xl font-bold tabular-nums" style={{ color: status.color }}>
@@ -422,11 +466,61 @@ function TerritoryInspectorContent({
             </div>
           ) : null}
         </section>
+
+        <section className="border-t border-border px-5 py-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 className="text-sm font-bold text-foreground">Bölgeden son hareketler</h3>
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Canlı akış
+            </span>
+          </div>
+          {territory.recentActivity.length === 0 ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Bu bölgede henüz bir hareket yok.
+            </p>
+          ) : (
+            <ol className="mt-2.5 space-y-2.5">
+              {territory.recentActivity.slice(0, 4).map((event) => {
+                const action = formatActivityAction(event, {
+                  territoryName: territory.name,
+                });
+                const secondary = formatActivitySecondary(event, {
+                  territoryName: territory.name,
+                });
+                return (
+                  <li
+                    key={event.id}
+                    className="flex items-start justify-between gap-3 text-sm"
+                  >
+                    <p className="min-w-0 leading-snug text-muted-foreground">
+                      <strong className="font-semibold text-foreground">
+                        {event.actorName}
+                      </strong>
+                      , {action}
+                      {secondary ? (
+                        <span className="font-semibold text-telemetry-influence">
+                          {" "}
+                          · {secondary}
+                        </span>
+                      ) : null}
+                    </p>
+                    <time
+                      dateTime={event.createdAt}
+                      className="shrink-0 whitespace-nowrap pt-0.5 text-xs tabular-nums text-muted-foreground"
+                    >
+                      {formatActivityTime(event.createdAt)}
+                    </time>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
       </div>
 
       <div className="shrink-0 border-t border-border bg-card p-4">
         <Link
-          href="/missions"
+          href={primaryMissionHref}
           className="inline-flex min-h-12 w-full items-center justify-center rounded-md px-4 py-3 text-base font-bold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
           style={{
             backgroundColor: status.isRival

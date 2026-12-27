@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { LeaderboardTable } from "@/components/leaderboard/leaderboard-table";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ACTIVE_CITY } from "@/lib/city-config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getProfileByAuthUserId } from "@/server/services/profile.service";
@@ -9,7 +11,21 @@ export const metadata: Metadata = {
   title: "Leaderboard | CityRush",
 };
 
-export default async function LeaderboardPage() {
+function LeaderboardSkeleton() {
+  return (
+    <div className="space-y-5" role="status" aria-label="Sıralama yükleniyor">
+      <div className="space-y-2">
+        <Skeleton className="h-3 w-32" />
+        <Skeleton className="h-9 w-64 max-w-full" />
+      </div>
+      <Skeleton className="h-32 w-full rounded-xl" />
+      <Skeleton className="h-80 w-full rounded-xl" />
+      <span className="sr-only">Yükleniyor…</span>
+    </div>
+  );
+}
+
+async function LeaderboardContent() {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
@@ -32,5 +48,13 @@ export default async function LeaderboardPage() {
       </header>
       <LeaderboardTable initialProfileId={profile.id} />
     </div>
+  );
+}
+
+export default function LeaderboardPage() {
+  return (
+    <Suspense fallback={<LeaderboardSkeleton />}>
+      <LeaderboardContent />
+    </Suspense>
   );
 }

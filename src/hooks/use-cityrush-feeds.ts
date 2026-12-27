@@ -25,16 +25,37 @@ export function useLeaderboard(
     queryKey: [...CITYRUSH_QUERY_KEYS.leaderboard, period],
     queryFn: () =>
       getJson<{
+        period: "all" | "week";
         entries: Array<{
+          id: string;
+          username: string;
+          displayName: string;
+          avatarColor: string | null;
+          level: number;
+          xp: number;
+          influence: number;
+          ownedTerritories: number;
+          rank: number;
+          isCurrentUser: boolean;
+        }>;
+        currentUser: {
           id: string;
           username: string;
           displayName: string;
           level: number;
           xp: number;
+          influence: number;
+          ownedTerritories: number;
           rank: number;
-          isCurrentUser: boolean;
-        }>;
-        currentUser: { rank: number } | null;
+          playerAhead: {
+            id: string;
+            username: string;
+            displayName: string;
+            xp: number;
+            rank: number;
+          } | null;
+          xpToAhead: number | null;
+        } | null;
       }>(`/api/leaderboard?period=${period}`),
     initialData: initialData as never,
   });
