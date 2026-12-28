@@ -125,7 +125,7 @@ export function RegisterForm() {
           id="register-email"
           type="email"
           autoComplete="email"
-          placeholder="eren@example.com"
+          placeholder="oyuncu@example.com"
           disabled={isSubmitting}
           aria-invalid={Boolean(errors.email)}
           aria-describedby={errors.email ? "register-email-error" : undefined}
@@ -145,7 +145,7 @@ export function RegisterForm() {
             id="register-username"
             type="text"
             autoComplete="username"
-            placeholder="eren_06"
+            placeholder="oyuncu_06"
             disabled={isSubmitting}
             aria-invalid={Boolean(errors.username)}
             aria-describedby={
@@ -173,7 +173,7 @@ export function RegisterForm() {
             id="register-display-name"
             type="text"
             autoComplete="name"
-            placeholder="Eren"
+            placeholder="Oyuncu"
             disabled={isSubmitting}
             aria-invalid={Boolean(errors.displayName)}
             aria-describedby={

@@ -1,7 +1,6 @@
 "use client";
 
-import { LocateFixed, Minus, Plus, RotateCcw } from "lucide-react";
-import { toast } from "sonner";
+import { Loader2, LocateFixed, Minus, Plus, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ACTIVE_CITY } from "@/lib/city-config";
 
@@ -9,17 +8,17 @@ interface MapControlsProps {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onReset: () => void;
+  onLocate: () => void;
+  isLocating?: boolean;
 }
 
 export function MapControls({
   onZoomIn,
   onZoomOut,
   onReset,
+  onLocate,
+  isLocating = false,
 }: MapControlsProps) {
-  function handleGeolocationPlaceholder() {
-    toast.info("Konum desteği yakında.");
-  }
-
   return (
     <div
       role="group"
@@ -64,12 +63,17 @@ export function MapControls({
         type="button"
         variant="ghost"
         size="icon-sm"
-        onClick={handleGeolocationPlaceholder}
-        aria-label="Konumum (yakında)"
-        title="Konumum (yakında)"
-        className="h-8 w-8 text-muted-foreground hover:bg-accent hover:text-foreground"
+        onClick={onLocate}
+        disabled={isLocating}
+        aria-label={isLocating ? "Konum alınıyor" : "Konumumu haritada göster"}
+        title={isLocating ? "Konum alınıyor…" : "Konumumu haritada göster"}
+        className="h-8 w-8 text-foreground hover:bg-accent disabled:opacity-60"
       >
-        <LocateFixed className="size-4" aria-hidden="true" />
+        {isLocating ? (
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <LocateFixed className="size-4" aria-hidden="true" />
+        )}
       </Button>
     </div>
   );

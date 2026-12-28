@@ -18,6 +18,7 @@ import {
 } from "@/components/map/gameplay-map-layer";
 import { MapControls } from "@/components/map/map-controls";
 import { MapLegend } from "@/components/map/map-legend";
+import { toast } from "sonner";
 import {
   ensureTerritoryLayers,
   muteBasemapNoiseLayers,
@@ -79,6 +80,10 @@ export function CityRushMap({
   const [basemapFallback, setBasemapFallback] = useState(false);
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
   const [layerEpoch, setLayerEpoch] = useState(0);
+  const [isLocating, setIsLocating] = useState(false);
+  const locateMarkerRef = useRef<ReturnType<typeof createPlayerMarker> | null>(
+    null,
+  );
 
   const selectedSlugRef = useRef<string | null>(selectedSlug);
   const hoveredSlugRef = useRef<string | null>(hoveredSlug);
@@ -214,8 +219,10 @@ export function CityRushMap({
       resizeObserver.disconnect();
       playerMarkerRef.current?.remove();
       targetMarkerRef.current?.remove();
+      locateMarkerRef.current?.remove();
       playerMarkerRef.current = null;
       targetMarkerRef.current = null;
+      locateMarkerRef.current = null;
       focusedSessionRef.current = null;
       fittedSessionRef.current = null;
       map.remove();
@@ -376,6 +383,59 @@ export function CityRushMap({
     }
   }, [gameplay, mapReady, layerEpoch]);
 
+  function handleLocate() {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      toast.error("Bu tarayıcı konum hizmetini desteklemiyor.");
+      return;
+    }
+
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setIsLocating(false);
+        const currentMap = mapRef.current;
+        if (!currentMap) return;
+
+        const { latitude, longitude } = position.coords;
+        if (!locateMarkerRef.current) {
+          locateMarkerRef.current = createPlayerMarker()
+            .setLngLat([longitude, latitude])
+            .addTo(currentMap);
+        } else {
+          locateMarkerRef.current.setLngLat([longitude, latitude]);
+        }
+
+        const prefersReducedMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+        currentMap.flyTo({
+          center: [longitude, latitude],
+          zoom: Math.max(currentMap.getZoom(), 14.5),
+          duration: prefersReducedMotion ? 0 : 450,
+        });
+      },
+      (geoError) => {
+        setIsLocating(false);
+        if (geoError.code === geoError.PERMISSION_DENIED) {
+          toast.error("Konum izni gerekli. Tarayıcı ayarlarından izin verin.");
+        } else {
+          toast.error("Konum alınamadı. GPS sinyalini kontrol edip tekrar deneyin.");
+        }
+      },
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 12000 },
+    );
+  }
+
+  // Remove the "locate me" marker when an active gameplay session takes over the map.
+  useEffect(() => {
+    if (!gameplay) return;
+    locateMarkerRef.current?.remove();
+    locateMarkerRef.current = null;
+  }, [gameplay]);
+
   function handleZoomIn() {
     mapRef.current?.zoomIn({ duration: 200 });
   }
@@ -449,6 +509,8 @@ export function CityRushMap({
               onZoomIn={handleZoomIn}
               onZoomOut={handleZoomOut}
               onReset={handleReset}
+              onLocate={handleLocate}
+              isLocating={isLocating}
             />
           </div>
         </>
